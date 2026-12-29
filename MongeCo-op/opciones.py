@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from tkinter.scrolledtext import ScrolledText
 import perfiles as pf
+import conducta
 
 
 def mostrar(parent,title,body):
@@ -59,10 +60,24 @@ def editor(parent,rows,aceptar):
     form.grid(row=2,column=0,sticky='ew',pady=6)
     campos={}
     controles={}
+    ajustes={}
+    def editar_conducta():
+        def guardar(c,d):
+            ajustes.clear()
+            ajustes.update(c)
+            for k,v in d.items(): campos[k].set(v)
+            aviso.set(ajustes.get('rol','Plantilla')+' · pulsa Actualizar fila o Añadir fila')
+        conducta.editor(top,campos['faccion'].get(),ajustes,
+                        [campos[k].get() for k in ('precisionMin','precisionMax')],campos['saqueo'].get(),guardar)
+    aviso=tk.StringVar()
+
     def rol(cambio=False):
         fac=campos['faccion'].get()
         fijo=fac==pf.SNIPER_ROLE
         if cambio:
+            if ajustes and (ajustes['rol']=='Francotirador')!=fijo:
+                ajustes.clear()
+            aviso.set(ajustes.get('rol','Plantilla'))
             campos['kit'].set(pf.FACCIONES[fac][1])
             if fijo:
                 for k,v in dict(min=1,max=1,ruta='ROAMING',saqueo='DEFAULT').items():
@@ -70,7 +85,7 @@ def editor(parent,rows,aceptar):
         for k in ('kit','ruta','min','max'):
             controles[k].configure(state='disabled' if fijo else ('readonly' if k in opciones else 'normal'))
 
-    opciones={'faccion':list(pf.FACCIONES),'ruta':list(pf.RUTAS),'kit':pf.KITS,'saqueo':['ALL','DEFAULT']}
+    opciones={'faccion':list(pf.FACCIONES),'ruta':list(pf.RUTAS),'kit':pf.KITS,'saqueo':conducta.SAQUEO}
     for i,(k,label) in enumerate(zip(list(opciones)+list(pf.LIMITES),
                                      ['Rol / facción','Recorrido','Equipo','Saqueo']+pf.ETIQUETAS)):
         x,y=(i%2)*2,i//2
@@ -86,6 +101,9 @@ def editor(parent,rows,aceptar):
         box.grid(row=y,column=x+1,sticky='w',padx=4,pady=1)
 
     def cargar(r):
+        ajustes.clear()
+        ajustes.update(r.get('conducta',{}))
+        aviso.set(ajustes.get('rol','Plantilla de Expansion')+' · '+ajustes.get('bando',r['faccion']))
         for k,v in campos.items():
             v.set(r[k])
         rol()
@@ -102,7 +120,7 @@ def editor(parent,rows,aceptar):
     def refrescar(i):
         tree.delete(*tree.get_children())
         for j,r in enumerate(rows):
-            tree.insert('','end',iid=str(j),values=(r['faccion'],'En posición' if r['faccion']==pf.SNIPER_ROLE else pf.RUTAS[r['ruta']],r['grupos'],
+            tree.insert('','end',iid=str(j),values=(r.get('conducta',{}).get('rol',r['faccion']),'En posición' if r['faccion']==pf.SNIPER_ROLE or r.get('conducta',{}).get('puesto')=='Mantener posición' else pf.RUTAS[r['ruta']],r['grupos'],
                         f"{r['min']}–{r['max']}",r['grupos']*r['max'],r['kit']))
         titulo.set(pf.resumen(rows))
         if rows:
@@ -118,6 +136,7 @@ def editor(parent,rows,aceptar):
             r={k:int(v.get()) if k in pf.LIMITES else v.get() for k,v in campos.items()}
         except ValueError:
             raise ValueError('Usa números enteros en los campos numéricos.')
+        if ajustes: r['conducta']=ajustes.copy()
         if tree.selection() and 'puntos' in rows[indice()]:
             r['puntos']=rows[indice()]['puntos']
         pf.filas(pf.LIBRE,[r])
@@ -153,7 +172,10 @@ def editor(parent,rows,aceptar):
             messagebox.showerror('Patrullas',str(exc),parent=top)
 
     tree.bind('<<TreeviewSelect>>',seleccionar)
-    ttk.Label(body,text='ROAMING recorre el mapa. ROAMING_LOCAL usa edificios militares.\nSniper Patrol · un Scout por grupo. Usa el mapa para separar puestos o deja la elección aleatoria.\nALL permite mejoras y suministros. DEFAULT prioriza armas. Una lista vacía desactiva las patrullas.').grid(row=3,column=0,sticky='w')
+    linea=ttk.Frame(body)
+    linea.grid(row=3,column=0,sticky='ew')
+    ttk.Button(linea,text='Comportamiento y dificultad…',command=editar_conducta).pack(side='left')
+    ttk.Label(linea,textvariable=aviso).pack(side='left',padx=5)
     acciones=ttk.Frame(body)
     acciones.grid(row=4,column=0,pady=5)
     for nombre in ['Añadir fila','Actualizar fila','Eliminar fila','Aceptar lista']:
@@ -165,6 +187,7 @@ class Barra:
     def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None):
         self.ia=None
         self.jugadores={}
+        self.vision=None
         self.servidor=servidor
         self.level=level
         self.parent=parent
@@ -172,7 +195,7 @@ class Barra:
         self.cargar=cargar
         self.estado=estado
         self.produccion=produccion
-        for titulo,fn in [('Facciones y patrullas…',self.editar),('Mapa…',self.mapa),('Guardar como…',lambda:self.guardar(True)),
+        for titulo,fn in [('Facciones y patrullas…',self.editar),('Mapa…',self.mapa),('Visión nocturna…',lambda:conducta.noche(self)),('Guardar como…',lambda:self.guardar(True)),
                           ('Importar…',self.importar),('Exportar…',lambda:self.guardar(False)),('Comparar…',self.comparar)]:
             ttk.Button(frame,text=titulo,command=lambda f=fn:self.run(f)).pack(side='left',expand=True,fill='x',padx=2)
 
@@ -183,6 +206,7 @@ class Barra:
             messagebox.showerror('Configuraciones',str(e),parent=self.parent)
 
     def incluir(self,d):
+        if self.vision is not None: d['vision']=self.vision.copy()
         if self.jugadores: d['jugadores']=self.jugadores.copy()
         if self.level.get()==pf.LIBRE:
             d['ia']=self.ia

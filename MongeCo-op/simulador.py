@@ -50,8 +50,8 @@ def simular(datos):
     mundo = ajustar_mundo({'cfgplayerspawnpoints.xml':SPAWN, 'cfgweather.xml':CLIMA},
                           datos['close'], datos['rain'])
     muestra=plantilla()
-    if datos['level']==pf.LIBRE:
-        rows=datos['ia']
+    if datos['level'] in (pf.LIBRE,pf.ia19.VIVO):
+        rows=pf.filas(datos['level'],datos.get('ia'))
         errantes=sum(r['grupos'] for r in rows if r['ruta']=='ROAMING')
         locales=sum(r['ruta']=='ROAMING_LOCAL' for r in rows)
         check(errantes<=200,'El simulador admite hasta 200 patrullas errantes.')
@@ -85,7 +85,13 @@ def simular(datos):
         f"Lluvia · {clima}",
         f"Aparición · {sp.findtext('group_params/lifetime')} s por grupo · "
         f"{sp.findtext('spawn_params/min_dist_player')}–{sp.findtext('spawn_params/max_dist_player')} m orientativos",
-        '', 'Equipo · '+datos['gear']]
+        '']
+    if 'vision' in datos:
+        archivos['AISettings · solo cambios']={pf.ia19.NOCHE:datos['vision']}
+        resumen.append('Visión nocturna global · 0 / 1 · %d / %d m'%(datos['vision']['0'],datos['vision']['1']))
+    for i,r in enumerate(pf.filas(datos['level'],datos.get('ia')),1):
+        if 'conducta' in r: resumen.append(f"Grupo {i} · "+pf.ia19.ver(r))
+    resumen.extend(['','Equipo · '+datos['gear']])
     prendas = datos['custom'] if datos['gear']==equipo.CUSTOM else equipo.SETS[datos['gear']]
     resumen.extend(equipo.SLOTS[k]+' · '+v for k,v in prendas.items())
     desconocidas = {x for v in prendas.values() for x in v.split()}-set(catalogo())
@@ -189,6 +195,7 @@ def panel(root, editor, cambiar):
         estado.set('Simulación completada · Elige un archivo en el desplegable para inspeccionarlo.')
 
     def cargar(data):
+        barra.vision=data.get('vision')
         barra.jugadores=data.get("jugadores",{})
         barra.ia=data.get("ia")
         custom.clear()
@@ -217,7 +224,7 @@ def panel(root, editor, cambiar):
         ttk.Button(izq,text=titulo,command=lambda:ejecutar(fn)).pack(fill='x',pady=2)
 
     selector.bind('<<ComboboxSelected>>',ver)
-    for k,titulo,opciones in [('level','Patrullas',list(LEVELS)),
+    for k,titulo,opciones in [('level','Patrullas',pf.NIVELES),
                              ('gear','Equipo común',list(equipo.SETS)+[equipo.CUSTOM])]:
         ttk.Label(izq,text=titulo).pack(anchor='w')
         combo=ttk.Combobox(izq,textvariable=variables[k],values=opciones,state='readonly')
@@ -243,6 +250,7 @@ def panel(root, editor, cambiar):
     herramientas=ttk.Frame(root,padding=4)
     herramientas.grid(sticky='ew')
     barra=Barra(root,herramientas,variables['level'],datos,cargar,estado)
+    barra.pendiente=pendiente
     tk.Label(root,textvariable=estado,fg='#bce5d2',bg='#132e32',pady=8,wraplength=730).grid(sticky='ew')
     for var in variables.values(): var.trace_add('write',pendiente)
     probar()

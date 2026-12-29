@@ -41,3 +41,6 @@ plantilla.json
 AISettings.json
 AIPatrolSettings.json
 LogsSettings.json
+
+!/MongeCo-op/Configuraciones/Chernarus Vivo.json
+vision-original.json

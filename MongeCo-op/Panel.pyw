@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.8   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.9   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -117,6 +117,7 @@ def produccion(w):
     cuentas={}
     def cargar(data):
         data=pf.validar(data)
+        barra.vision=data.get('vision')
         barra.jugadores=data.get('jugadores',{})
         barra.ia=data.get('ia')
         for k,v in campos.items(): v.set(data[k])
@@ -205,6 +206,8 @@ def produccion(w):
         cambios=pf.diferencias(a.settings(),d)
         aviso=pf.resumen(rows)+'\n'+('Carga superior al perfil Intenso. Vigila los FPS.\n' if pf.totales(rows)[2]>26 else '')
         jugadores.validar(d.get('jugadores',{}),cuentas)
+        if d.get('vision')!=a.settings().get('vision'):
+            aviso+='Se actualizará la visibilidad nocturna global de Expansion.\n'
         if cuentas!=a.cuentas():
             cambios+='\nCambian las cuentas locales. Comprueba las plazas en Por jugador.'
         if d.get('jugadores') or a.settings().get('jugadores'):
@@ -237,7 +240,7 @@ def produccion(w):
     herramientas.grid(row=4,columnspan=3,sticky='ew',pady=4)
     barra=opciones.Barra(w,herramientas,level,datos,cargar,info,True,server)
     row(5,'Patrullas')
-    combo=ttk.Combobox(body,textvariable=level,values=list(LEVELS),state='readonly',width=19)
+    combo=ttk.Combobox(body,textvariable=level,values=pf.NIVELES,state='readonly',width=19)
     combo.grid(row=5,column=1,sticky='w')
     combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
     ttk.Checkbutton(body,text='Aparición cercana de personajes nuevos',variable=close).grid(row=6,column=1,sticky='w')
@@ -339,7 +342,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.8   /   Desarrollo')
+    root.title('MongeCo-op 1.9   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

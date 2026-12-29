@@ -320,7 +320,7 @@ class Missions {
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None):
         stopped()
         self.validate()
         self.owned()
@@ -332,6 +332,7 @@ class Missions {
         settings=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear,custom=custom or {})
         if ia is not None: settings['ia']=ia
         import jugadores as individual
+        if vision is not None: settings['vision']=vision
         if jugadores: settings['jugadores']=jugadores
         settings=validar(settings)
         if cuentas is None: cuentas=self.cuentas()
@@ -356,6 +357,8 @@ class Missions {
         updates=self.gameplay(day,night,equipo.VANILLA if jugadores else gear,custom or {})
         if sniper_data is not None and not sniper_path.exists():
             updates[sniper_path]=sniper_data
+        import conducta
+        updates.update(conducta.cambios_noche(self,vision))
         updates.update(individual.cambios(self,jugadores or {},cuentas,settings))
         if cuentas or (self.d/'identidades.json').exists():
             updates[self.d/'identidades.json']=cuentas

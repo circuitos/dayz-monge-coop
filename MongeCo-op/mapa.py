@@ -123,7 +123,7 @@ class Mapa:
         panel.columnconfigure(0,weight=1)
         panel.rowconfigure(3,weight=1)
         self.combo=ttk.Combobox(panel,width=31,state='readonly',values=[
-            f"{i+1} · {pf.FACCIONES[r['faccion']][0]} · {'En posición' if r['faccion']==pf.SNIPER_ROLE else pf.RUTAS[r['ruta']]}" for i,r in enumerate(rows)])
+            f"{i+1} · {r.get('conducta',{}).get('rol',pf.FACCIONES[r['faccion']][0])} · {'En posición' if r['faccion']==pf.SNIPER_ROLE or r.get('conducta',{}).get('puesto')=='Mantener posición' else pf.RUTAS[r['ruta']]}" for i,r in enumerate(rows)])
         self.combo.grid(row=0,sticky='ew')
         self.combo.current(0)
         self.combo.bind('<<ComboboxSelected>>',self.cambiar)
@@ -273,7 +273,7 @@ class Mapa:
         self.seleccion=max(0,min(self.seleccion,len(pts)-1))
         tipo='Manual' if 'puntos' in r else ('Edificios estimados' if r['ruta']=='ROAMING_LOCAL' else 'Automático')
         self.estado.set(f"{tipo} · {len(pts)} puntos · límite {r['grupos']} patrullas")
-        self.leyenda.configure(text=r['faccion']+'    /    X, Z en metros',fg=COLORES[r['faccion']])
+        self.leyenda.configure(text=r.get('conducta',{}).get('bando',r['faccion'])+'    /    X, Z en metros',fg=COLORES[r['faccion']])
         self.lista.delete(0,'end')
         for k,(x,z) in enumerate(pts,1):
             self.lista.insert('end',f'{k:3}   {x:5}   {z:5}')
@@ -281,8 +281,8 @@ class Mapa:
             self.lista.selection_set(self.seleccion)
             self.lista.see(self.seleccion)
         for w in self.radios.winfo_children():w.destroy()
-        for key,label,col in ANILLOS:
-            tk.Label(self.radios,text=f'{label}   {r[key]} m',fg=col,bg='#132e32',anchor='w',padx=6).pack(fill='x')
+        for key,label,col in anillos(r):
+            tk.Label(self.radios,text=f"{label}   {dict(r,**r.get('conducta',{}))[key]:g} m",fg=col,bg='#132e32',anchor='w',padx=6).pack(fill='x')
         self.actualizar()
 
     def dibujar(self):
@@ -302,8 +302,9 @@ class Mapa:
             for j,pt in enumerate(self.pts[self.indice]):
                 if self.anillos.get()=='Seleccionado' and j!=self.seleccion:continue
                 x,y=self.xy(pt)
-                for k,_,col in ANILLOS:
-                    r=self.rows[self.indice][k]*self.size/LADO
+                fila=self.rows[self.indice]
+                for k,_,col in anillos(fila):
+                    r=dict(fila,**fila.get('conducta',{}))[k]*self.size/LADO
                     if j==self.seleccion:
                         c.create_oval(x-r,y-r,x+r,y+r,outline='#173037',width=4,dash=(5,4) if k=='retirada' else ())
                     c.create_oval(x-r,y-r,x+r,y+r,outline=col,width=2 if j==self.seleccion else 1,dash=(5,4) if k=='retirada' else ())
@@ -419,3 +420,8 @@ class Mapa:
 
 
 ANILLOS=[('desde','Exclusión','#ffbd5b'),('hasta','Activación','#6aeaff'),('retirada','Retirada','#f0c2ff')]
+
+
+def anillos(fila):
+    if 'conducta' not in fila: return ANILLOS
+    return ANILLOS+[('ThreatDistanceLimit','Amenaza máx.','#ff8876'),('NoiseInvestigationDistanceLimit','Ruido máx.','#e0e875')]

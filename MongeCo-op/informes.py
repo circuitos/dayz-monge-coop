@@ -30,11 +30,16 @@ def preparar(a):
     if a.original.exists():
         _,n,b=pf.totales(pf.filas(d['level'],d.get('ia')))
         perfil=f"{d['level']} · límites configurados de {n} patrullas y {b} IA"
+    roles=[]
+    if a.original.exists():
+        for r in pf.filas(d['level'],d.get('ia')):
+            if 'conducta' in r:
+                roles.append(pf.ia19.ver(r))
     previo={}
     for p,k in registros(a):
         s=p.stat()
         previo[k]=[s.st_size,s.st_ino]
-    return dict(inicio=time.time(),perfil=perfil,previo=previo,ram=0)
+    return dict(inicio=time.time(),perfil=perfil,roles=roles,previo=previo,ram=0)
 
 
 def guardar(a,d):
@@ -133,6 +138,8 @@ def resumen(a,d,codigo):
         r.append('Sin recuento global. Revisa AIPatrol y AIObjectPatrol en LogsSettings.json.')
     r+=['Los máximos pueden corresponder a momentos distintos. Evita sumarlos.',
         'Un evento puede afectar a varios bots. Sin datos no significa cero IA.']
+    if d.get('roles'):
+        r.extend(['','COMPORTAMIENTO CONFIGURADO AL ARRANCAR',*d['roles']])
     if errores:
         r.append(f'Lectura parcial · {errores} archivos inaccesibles.')
     if codigo:

@@ -40,6 +40,9 @@ class Pruebas(unittest.TestCase):
         import simulador as sim
         import json
         a=self.a
+        carpeta=a.profile/'ExpansionMod/Loadouts'
+        m.dump(carpeta/'PoliceLoadout.json',dict(simulado=True))
+        m.dump(carpeta/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
         for path in pf.BIB.glob('*.json'):
             d=pf.importar(path)
             a.apply(**d)
@@ -444,6 +447,151 @@ class Pruebas(unittest.TestCase):
         for v in ('3.00 GiB','error en el RPT · 1','AIPatrolSettings detectada'):
             self.assertIn(v,t)
         self.assertEqual(seguimiento.extraer('Sniper Patrol category patrol count: 2')[1],{'Sniper Patrol':'2'})
+
+    def test_chernarus_vivo(self):
+        import conducta as c,perfiles as pf,simulador as sim,mapa
+        filas=pf.filas(c.VIVO)
+        self.assertEqual(pf.totales(filas),(4,14,27))
+        self.assertEqual([x['grupos'] for x in filas],[3,3,2,2,2,2])
+        self.assertEqual([x['conducta']['ThreatDistanceLimit'] for x in filas],[200,400,400,550,400,700])
+        self.assertEqual([x['conducta']['NoiseInvestigationDistanceLimit'] for x in filas],[150,300,300,400,300,300])
+        muestra,edificios,_=mapa.fuentes()
+        pts=mapa.candidatos(filas,muestra,edificios)
+        self.assertTrue(all(pts))
+        self.assertEqual(len(mapa.anillos(filas[0])),5)
+        resultado=pf.patrullas(muestra,c.VIVO)
+        self.assertEqual(resultado,pf.patrullas(muestra,pf.LIBRE,filas))
+        for p in resultado['Patrols']:
+            self.assertEqual((p['HeadshotResistance'],p['DamageMultiplier'],p['DamageReceivedMultiplier']),(0,1,1))
+            self.assertEqual(p['EnableFlankingOutsideCombat'],-1)
+            if p['Faction']=='Guards':
+                self.assertEqual((p['Behaviour'],p['Speed'],p['Loadout']),('HALT','STATIC','PoliceLoadout'))
+            if p['Loadout']==pf.SNIPER_LOADOUT:
+                self.assertGreater(p['MinDistRadius'],p['ThreatDistanceLimit'])
+        self.assertIn('27 IA',sim.simular(dict(sim.INICIO,level=c.VIVO))['Resumen'])
+
+    def test_roles_y_dificultad(self):
+        import conducta as c,perfiles as pf,simulador as sim
+        for rol in c.ROLES:
+            valores=[]
+            for dificultad in c.DIFICULTAD:
+                r=pf.fila(pf.SNIPER_ROLE if rol=='Francotirador' else 'East')
+                r.update(c.modelo(rol,dificultad))
+                p=pf.patrullas(sim.plantilla(),pf.LIBRE,[r])['Patrols'][0]
+                self.assertNotIn('rol',p)
+                self.assertEqual(p['Faction'],'West' if rol=='Francotirador' else 'East')
+                for k in c.NUM: self.assertEqual(p[k],r['conducta'][k])
+                valores.append(p['AccuracyMax'])
+            self.assertLess(valores[0],valores[1])
+            self.assertLess(valores[1],valores[2])
+        r=pf.filas(c.VIVO)[2]
+        r['conducta'].update(EnableFlankingOutsideCombat='Activar',HeadshotResistance=.2,DamageMultiplier=.6)
+        p=pf.patrullas(sim.plantilla(),pf.LIBRE,[r])['Patrols'][0]
+        self.assertEqual((p['EnableFlankingOutsideCombat'],p['HeadshotResistance'],p['DamageMultiplier']),(1,.2,.6))
+
+    def test_vision_reversible(self):
+        import conducta as c
+        a=self.a
+        path=a.profile/'ExpansionMod/Settings/AISettings.json'
+        path.parent.mkdir()
+        original=dict(m_Version=20,Admins=['simulado'],OtraClave=True)
+        original[c.NOCHE]={'0':100.,'1':10.,'3':60.}
+        m.dump(path,original)
+        a.apply('Equilibrado',True,True,vision={'0':75,'1':15})
+        editado=m.read(path)
+        self.assertEqual(editado['Admins'],original['Admins'])
+        self.assertEqual(editado[c.NOCHE],{'0':75,'1':15,'3':60})
+        self.assertEqual(m.read(a.ultima_copia/a.d.name/path.relative_to(a.d)),original)
+        a.apply('Exploración',True,True)
+        self.assertEqual(m.read(path),original)
+        a.apply('Equilibrado',True,True,vision={'0':82,'1':12})
+        m.dump(path,original)
+        with self.assertRaises(ValueError): a.apply('Intenso',True,True)
+        self.assertEqual(m.read(path),original)
+
+    def test_vision_fallo(self):
+        import conducta as c
+        a=self.a
+        path=a.profile/'ExpansionMod/Settings/AISettings.json'
+        path.parent.mkdir()
+        obj={'m_Version':21,c.NOCHE:{'0':100,'1':10}}
+        m.dump(path,obj)
+        v={'0':60,'1':5}
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,vision=v)
+        obj['m_Version']=20
+        m.dump(path,obj)
+        write=m.write
+        def fallo(p,data):
+            if p==a.ai: raise OSError('simulado')
+            write(p,data)
+        with patch('motor.write',fallo),self.assertRaises(OSError):
+            a.apply('Equilibrado',True,True,vision=v)
+        self.assertEqual(m.read(path),obj)
+        self.assertFalse((a.d/'vision-original.json').exists())
+
+    def test_perfil_19(self):
+        import conducta as c,perfiles as pf,simulador as sim
+        rows=pf.filas(c.VIVO)
+        d=dict(sim.INICIO,level=pf.LIBRE,ia=rows,vision={'0':73,'1':10})
+        ruta=self.a.s/'muestra.json'
+        pf.exportar(ruta,d)
+        self.assertEqual(m.read(ruta)['formato'],'MongeCo-op/1.9')
+        self.assertEqual(pf.importar(ruta),pf.validar(d))
+        self.assertIn('AISettings · solo cambios',sim.simular(d))
+        rows[0]['conducta']['ThreatDistanceLimit']=240
+        self.assertIn('Amenaza máxima',pf.diferencias(pf.importar(ruta),d))
+        for k,x in [('NoiseInvestigationDistanceLimit',0),('Formation','Otra'),('HeadshotResistance',1),
+                    ('DamageReceivedMultiplier',float('nan')),('Speed','STATIC'),('Admins',[])]:
+            mala=dict(rows[0],conducta=dict(rows[0]['conducta'],**{k:x}))
+            with self.assertRaises(ValueError):pf.filas(pf.LIBRE,[mala])
+        for v in [{'0':10},{'0':True,'1':3},{'0':20,'1':-1}]:
+            with self.assertRaises(ValueError):pf.validar(dict(d,vision=v))
+
+    def test_tiradores_por_faccion(self):
+        import conducta as c,perfiles as pf,mapa
+        rows=[]
+        for fac in ('West','East','Raiders'):
+            r=pf.filas(c.VIVO)[-1]
+            r.pop('puntos')
+            r['conducta']['bando']=fac
+            rows.append(r)
+        obj,edif,_=mapa.fuentes()
+        result=pf.patrullas(obj,pf.LIBRE,rows)
+        self.assertEqual(pf.totales(rows),(3,6,6))
+        self.assertEqual({x['Faction'] for x in result['Patrols']},{'West','East','Raiders'})
+        self.assertTrue(all(mapa.candidatos(rows,obj,edif)))
+        with self.assertRaises(ValueError):pf.filas(pf.LIBRE,rows+[rows[0]])
+
+    def test_editor_conducta(self):
+        import tkinter as tk
+        import conducta as c,perfiles as pf,opciones,mapa
+        from pruebas_modos import widgets
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        errores=[]
+        root.report_callback_exception=lambda t,v,tb: errores.append(v)
+        salida=[]
+        opciones.editor(root,pf.filas(c.VIVO),salida.append)
+        root.update()
+        def pulsar(texto):
+            next(w for w in widgets(root) if w.winfo_class()=='TButton' and w.cget('text')==texto).invoke()
+        with patch('tkinter.messagebox.showerror') as error:
+            pulsar('Comportamiento y dificultad…')
+            nivel=next(w for w in widgets(root) if w.winfo_class()=='TCombobox' and 'Veterano' in w.cget('values'))
+            nivel.set('Veterano')
+            nivel.event_generate('<<ComboboxSelected>>')
+            root.update()
+            pulsar('Aceptar valores')
+            pulsar('Actualizar fila')
+            pulsar('Aceptar lista')
+            error.assert_not_called()
+        self.assertFalse(errores,errores)
+        self.assertEqual(salida[0][0]['precisionMax'],18)
+        ventana=mapa.Mapa(root,salida[0],lambda r:None)
+        root.update()
+        self.assertEqual(len(ventana.radios.winfo_children()),5)
+        self.assertFalse(errores,errores)
 
     def test_equipo(self):
         a=self.a

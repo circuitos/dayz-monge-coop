@@ -1,3 +1,49 @@
+# MongeCo-op 1.9 · Conducta y percepción
+
+## Chernarus Vivo · versión 1.9
+
+Para cambiar solo la IA, usa el desplegable **Patrullas → Chernarus Vivo**. En Producción pulsa antes **Comprobar** y exporta el perfil instalado. El selector mantiene el equipo por jugador, el clima y el reloj. Importar el JSON de ejemplo sustituye el borrador completo, incluidos los equipos. Es posible aplicar las patrullas sin borrar la partida.
+
+| Rol | Grupos | IA por grupo | Puntería | Amenaza | Ruido |
+|---|---:|---:|---:|---:|---:|
+| Civil | 3 | 1–2 | 5–15 | 200 m | 150 m |
+| Bandido solitario | 3 | 1 | 12–30 | 400 m | 300 m |
+| Banda organizada | 2 | 2–3 | 12–30 | 400 m | 300 m |
+| Militar | 2 | 2–3 | 22–40 | 550 m | 400 m |
+| Guardia | 2 | 1–2 | 18–35 | 400 m | 300 m |
+| Francotirador | 2 | 1 | 25–45 | 700 m | 300 m |
+
+Los límites son 14 patrullas y 27 IA de cuatro facciones. Civiles y bandidos se mueven por el mapa. Los militares se activan en instalaciones. Guardias y tiradores usan puestos de prueba en el interior. Los tiradores tienen dos listas independientes de posiciones hacia Tisy y el aeródromo del noroeste. Verifica los puestos en el juego. La probabilidad y la distancia de activación limitan los encuentros.
+
+### Personalizar una fila
+
+1. Abre **Facciones y patrullas**. Elige la fila y pulsa **Comportamiento y dificultad**. Hay nueve plantillas, incluidas Superviviente, Mercenario y Escolta. El rol ajusta la conducta. La facción determina las relaciones. Escolta usa formación cerrada y no asigna automáticamente un jugador al grupo.
+2. Elige un rol. **Cargar valores del rol** repone sus valores. Prudente, Normal y Veterano escalan los dos límites de puntería por 0,75, 1 y 1,2. Puedes editarlos directamente. La escala de 1 a 100 no es una tasa de aciertos.
+3. Ajusta investigación de ruido, amenaza, flanqueo, formación, dispersión, movimiento, respuesta, postura, orientación, daño y saqueo. El valor 1 de daño conserva el multiplicador normal y 0 en resistencia a impactos en la cabeza evita protección adicional. El umbral para tumbarse depende también de las circunstancias y la óptica.
+4. Pulsa **Aceptar valores → Actualizar fila → Aceptar lista**. Para otra fila usa Añadir fila. El panel cambia a A medida. Revisa las diferencias, simula y exporta. Los perfiles con controles avanzados requieren 1.9.
+5. En **Mapa** revisa los radios de amenaza y de ruido sobre los orígenes. Son distancias máximas orientativas. La línea de visión, los obstáculos, la luz, el volumen y la posición real de los NPC afectan al encuentro.
+
+Para crear tiradores, selecciona Sniper Patrol y elige West, East o Raiders en el cuadro avanzado. Se admite una fila por bando. Todos usan el conjunto Scout. Dentro de cada fila los puestos manuales se reparten entre grupos. Evita repetir puntos entre bandos.
+
+**Visión nocturna** afecta globalmente a Expansion. Deja la casilla desmarcada para conservar la instalación original. Si activas la personalización, el panel guarda los mínimos anteriores de iluminación 0 y 1. Al desmarcar y aplicar se restauran. No se cambia el modo de iluminación. El flanqueo fuera de combate se hereda de Expansion salvo activación expresa por patrulla. El perfil de referencia del anfitrión lo tiene desactivado.
+
+## Cambios técnicos y verificación
+
+Se mantiene el esquema AIPatrolSettings v32 de Expansion 1.9.88. El formato portable 1.9 añade conducta por fila y visión global opcional. Se conservan las plantillas antiguas cuando faltan estos campos. La configuración de noche requiere AISettings v20. Solo se personaliza LightingConfigMinNightVisibilityMeters, se conservan Admins y los demás valores y se guarda el estado local en vision-original.json. Un cambio externo de los mínimos bloquea la siguiente escritura. No compartas archivos del anfitrión. La vista del simulador de AISettings solo muestra los cambios.
+
+Referencia técnica de [patrullas](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/3_Game/DayZExpansion_AI/Settings/Patrols/ExpansionAIPatrolBase.c) y [aplicación dinámica](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/Patrols/eAIDynamicPatrol.c). Con las reglas de herencia de esta versión, cero no fuerza la desactivación del flanqueo global. Los límites de la interfaz son criterios del panel. Ningún ajuste garantiza una detección, un impacto ni una maniobra.
+
+Se han probado la generación de los roles, los tres niveles, la exportación y lectura, los tiradores por facción, el editor, el mapa, la vuelta al perfil anterior y la recuperación ante fallo de escritura. En una instalación ficticia con la plantilla de referencia se ha reproducido la configuración previa de 23 entradas, generado el nuevo perfil y recuperado los ajustes anteriores. No se ha ejecutado DayZ.
+
+### Prueba pendiente en el anfitrión
+
+1. Exporta el perfil previo con el servidor parado. Registra una ruta base en ciudad y zona militar con el mismo número de jugadores. Guarda el informe y anota los FPS de cliente.
+2. Selecciona solo Chernarus Vivo. Comprueba los equipos personales, cuatro facciones, seis categorías y los límites 14/27. Aplica con copia y comprueba en el RPT que se leyeron los ajustes. Revisa Actividad IA.
+3. Repite el recorrido con luz y clima similares. Contrasta desplazamiento, investigación de ruido y reacción al contacto visual. Comprueba accesibilidad, orientación y cobertura en los puestos. Evalúa el tiro en posición y los grupos que se separen de su formación.
+4. Compara los informes. Si empeora la respuesta, reduce grupos antes de cambiar la puntería. Para probar visión nocturna cambia solo ese parámetro, compara la misma zona de noche y vuelve a desmarcarlo. Para recuperar las patrullas anteriores importa el JSON previo y aplica sin borrar el mundo.
+
+---
+
 # MongeCo-op 1.8 · Integración de patrullas y arranque
 
 ## Operaciones de la versión 1.8
