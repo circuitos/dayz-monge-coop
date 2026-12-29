@@ -1,0 +1,9 @@
+ChernarusPlus · Cartografía de referencia para DayZ
+© 2019 BOHEMIA INTERACTIVE a.s. DAYZ®, ENFUSION® and BOHEMIA INTERACTIVE® are registered trademarks of BOHEMIA INTERACTIVE a.s. All rights reserved.
+Fuente: https://github.com/BohemiaInteractive/DayZ-Central-Economy/tree/814d1ab
+Chernarus.png: archivo original CETool/ChernarusPlus/map.png, sin cambios. Escala según chernarusplus.xml.
+referencia.json: selección y agrupación aproximada de coordenadas de cfgplayerspawnpoints.xml y mapgrouppos.xml de la misión oficial por MongeCo-op. Las posiciones se redondean al metro.
+Ambos recursos se distribuyen bajo Arma and Dayz Public License Share Alike (ADPL-SA). Solo para Arma y DayZ, uso no comercial, con atribución y adaptaciones bajo la misma licencia. Sin afiliación ni respaldo oficial.
+https://www.bohemia.net/community/licenses/arma-and-dayz-public-license-share-alike-adpl-sa
+
+Senderismo.png es una capa privada opcional, excluida del paquete público.

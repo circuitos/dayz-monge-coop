@@ -1,0 +1,176 @@
+"""Histórico local por arranque del panel. Solo se guardan agregados."""
+import re
+import time
+from datetime import datetime
+import tkinter as tk
+from tkinter import ttk, messagebox
+from tkinter.scrolledtext import ScrolledText
+import motor
+import perfiles as pf
+import seguimiento
+
+
+def carpeta(a):
+    return a.s/'MongeCo-op-Informes'
+
+
+def registros(a):
+    for patron in ('*.RPT','ExpansionMod/Logs/ExpLog_*.log','script*.log','*.ADM'):
+        for p in a.profile.glob(patron):
+            if p.is_file():
+                yield p, str(p.relative_to(a.profile))
+
+
+def preparar(a):
+    motor.stopped()
+    a.owned()
+    recuperar(a)
+    d=a.settings()
+    perfil='Primer inicio · sin perfil aplicado'
+    if a.original.exists():
+        _,n,b=pf.totales(pf.filas(d['level'],d.get('ia')))
+        perfil=f"{d['level']} · límites configurados de {n} patrullas y {b} IA"
+    previo={}
+    for p,k in registros(a):
+        s=p.stat()
+        previo[k]=[s.st_size,s.st_ino]
+    return dict(inicio=time.time(),perfil=perfil,previo=previo,ram=0)
+
+
+def guardar(a,d):
+    carpeta(a).mkdir(exist_ok=True)
+    motor.dump(carpeta(a)/'pendiente.json',d)
+
+
+def recuperar(a):
+    p=carpeta(a)/'pendiente.json'
+    if p.exists():
+        motor.stopped()
+        return finalizar(a,motor.read(p),None)
+
+
+def resumen(a,d,codigo):
+    fps=[]
+    ram_rpt=0
+    fallos=0
+    leido=False
+    picos={}
+    eventos={'Spawning ':0,'Despawning ':0}
+    fuente=None
+    errores=0
+    for p,k in registros(a):
+        rpt=p.suffix.lower()=='.rpt'
+        try:
+            s=p.stat()
+            pos,creacion=d['previo'].get(k,[0,None])
+            if s.st_size<pos or s.st_ino!=creacion:
+                pos=0
+            if s.st_size==pos or s.st_mtime<d['inicio']-1:
+                continue
+            with p.open('rb') as f:
+                f.seek(pos)
+                for raw in f:
+                    line=raw.decode('utf8','ignore')
+                    if rpt:
+                        leido=leido or ('Load existing setting file:' in line and 'AIPatrolSettings.json' in line)
+                        if re.search(r'\(E\):|Can.t compile|Cannot open file|Failed to load',line,re.I):
+                            fallos+=1
+                        ram=re.search(r'Used memory:\s*(\d+)\s*KB',line,re.I)
+                        if ram: ram_rpt=max(ram_rpt,int(ram[1]))
+                        m=re.search(r'Average server FPS:\s*(\d+(?:[.,]\d+)?)',line,re.I)
+                        if m:
+                            fps.append(float(m[1].replace(',','.')))
+                        continue
+                    if 'count:' in line:
+                        g,c,_=seguimiento.extraer(line)
+                        g.pop('Fallecidas',None)
+                        g.update({'Patrullas · '+x:v for x,v in c.items()})
+                        for nombre,v in g.items():
+                            picos[nombre]=max(picos.get(nombre,0),int(v))
+                    if '[AI ' in line and 'pawning ' in line:
+                        tipo='Expansion' if p.parent!=a.profile else p.suffix.lower()
+                        if fuente is None:
+                            fuente=tipo
+                        if tipo==fuente:
+                            for key in eventos:
+                                eventos[key]+=int(key in line)
+        except OSError:
+            errores+=1
+    inicio=datetime.fromtimestamp(d['inicio']).strftime('%d/%m/%Y · %H:%M:%S')
+    fin='Fin no observado · informe recuperado, datos parciales'
+    if codigo is not None:
+        minutos,seg=divmod(max(0,int(time.time()-d['inicio'])),60)
+        fin=f'{minutos} min {seg:02} s · código de salida {codigo}'
+    r=['MONGECO-OP    /    '+inicio,fin,d['perfil'],'','RENDIMIENTO DEL SERVIDOR']
+    if fps:
+        media=sum(fps)/len(fps)
+        bajas=sum(x<35 for x in fps)
+        r+=[f'FPS medios {media:.1f}   ·   mínimo registrado {min(fps):.1f}',
+            f'{bajas} de {len(fps)} muestras por debajo de 35 FPS.']
+        if len(fps)<5:
+            r.append('Sesión corta o pocas muestras. Repite la prueba durante más tiempo.')
+        elif media<35 or bajas/len(fps)>=.2:
+            r.append('Prueba con menos patrullas y repite la misma ruta con los mismos jugadores.')
+        elif bajas:
+            r.append('Hay bajadas. Comprueba si se repiten en la misma zona.')
+        else:
+            r.append('Sin bajadas registradas bajo el umbral orientativo de 35 FPS.')
+    else:
+        r.append('Sin muestras de FPS. Revisa el RPT y logAverageFps tras un minuto de juego.')
+    r.extend([f"Pico de RAM observado del proceso · {d['ram']/1048576:.2f} GiB" if d['ram'] else 'RAM sin muestras',
+              'Los FPS son del servidor. El cliente puede rendir de otra forma.',
+              '', 'EXPANSION AI    /    máximos observados'])
+    for k in ['IA vivas','Patrullas']+sorted(set(picos)-{'IA vivas','Patrullas'}):
+        r.append(f"{k}    {picos.get(k,'sin muestras')}")
+    if ram_rpt:
+        r.insert(4,'Pico de memoria según RPT · %.2f GiB'%(ram_rpt/1048576))
+    r.extend(['','CARGA Y DIAGNÓSTICO',
+              'Lectura de AIPatrolSettings detectada' if leido else 'Lectura de AIPatrolSettings sin confirmar',
+              f'Líneas de posible error en el RPT · {fallos}. Revisa el registro para conocer su causa.'])
+    if fuente:
+        r.append('Eventos de aparición y retirada · %d y %d (%s)'%(*eventos.values(),fuente))
+    if 'IA vivas' not in picos:
+        r.append('Sin recuento global. Revisa AIPatrol y AIObjectPatrol en LogsSettings.json.')
+    r+=['Los máximos pueden corresponder a momentos distintos. Evita sumarlos.',
+        'Un evento puede afectar a varios bots. Sin datos no significa cero IA.']
+    if errores:
+        r.append(f'Lectura parcial · {errores} archivos inaccesibles.')
+    if codigo:
+        r.append('Salida con código distinto de cero. Revisa el último RPT antes de reiniciar.')
+    return '\n'.join(r)
+
+
+def finalizar(a,d,codigo):
+    nombre=datetime.fromtimestamp(d['inicio']).strftime('%Y-%m-%d_%H-%M-%S-%f.txt')
+    carpeta(a).mkdir(exist_ok=True)
+    motor.write(carpeta(a)/nombre,resumen(a,d,codigo))
+    pendiente=carpeta(a)/'pendiente.json'
+    if pendiente.exists():
+        pendiente.unlink()
+    return nombre
+
+
+def mostrar(parent,a):
+    archivos=sorted(carpeta(a).glob('????-??-??_*.txt'),reverse=True)
+    if not archivos:
+        messagebox.showinfo('Informes','El primer informe aparecerá al terminar una sesión iniciada desde el panel.',parent=parent)
+        return
+    top=tk.Toplevel(parent)
+    top.title('Informes de sesión · MongeCo-op')
+    top.transient(parent)
+    elegir=ttk.Combobox(top,state='readonly',values=[p.stem[:-7].replace('_','   ·   ') for p in archivos])
+    elegir.pack(fill='x',padx=14,pady=10)
+    visor=ScrolledText(top,width=78,height=23,wrap='word',font=('Segoe UI',11),
+                       bg='#f6f5ee',fg='#163034',padx=15,pady=12)
+    visor.pack(fill='both',expand=True,padx=14,pady=(0,12))
+    def leer(event=None):
+        visor.config(state='normal')
+        visor.delete('1.0','end')
+        try:
+            visor.insert('end',archivos[elegir.current()].read_text(encoding='utf8'))
+        except OSError as e:
+            visor.insert('end',str(e))
+        visor.config(state='disabled')
+    elegir.bind('<<ComboboxSelected>>',leer)
+    elegir.current(0)
+    leer()

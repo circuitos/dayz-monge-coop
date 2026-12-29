@@ -1,0 +1,234 @@
+"""Controles compartidos entre el simulador y la instalación real."""
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from tkinter.scrolledtext import ScrolledText
+import perfiles as pf
+
+
+def mostrar(parent,title,body):
+    top=tk.Toplevel(parent)
+    top.title(title)
+    top.transient(parent)
+    view=ScrolledText(top,width=78,height=19,wrap='word',padx=12,pady=12)
+    view.pack(fill='both',expand=True)
+    view.insert('1.0',body)
+    view.configure(state='disabled')
+    ttk.Button(top,text='Cerrar',command=top.destroy).pack(pady=5)
+
+
+def confirmar(parent,aviso,cambios):
+    top=tk.Toplevel(parent)
+    top.title('Aplicar configuración · Producción')
+    top.transient(parent)
+    top.grab_set()
+    ttk.Label(top,text=aviso,wraplength=620,padding=10).pack(anchor='w')
+    text=ScrolledText(top,width=78,height=14,wrap='word',padx=8,pady=8)
+    text.pack(expand=True,fill='both')
+    text.insert('1.0',cambios)
+    text.configure(state='disabled')
+    ttk.Label(top,text='Se guardará una copia. Se sustituirán patrullas, aparición, clima, ciclo y equipo de nuevas vidas.\\nLos ajustes manuales de patrullas y XML se perderán aunque la comparación no muestre cambios.',padding=8).pack()
+    respuesta=[]
+    def aceptar():
+        respuesta.append(True)
+        top.destroy()
+    ttk.Button(top,text='Cancelar',command=top.destroy).pack(side='left',padx=8,pady=8)
+    ttk.Button(top,text='Crear copia y aplicar',command=aceptar).pack(side='right',padx=8,pady=8)
+    parent.wait_window(top)
+    return bool(respuesta)
+
+
+def editor(parent,rows,aceptar):
+    top=tk.Toplevel(parent)
+    top.title('IA rondadora · Facciones y patrullas')
+    top.transient(parent)
+    top.grab_set()
+    body=ttk.Frame(top,padding=10)
+    body.pack(fill='both',expand=True)
+    body.columnconfigure(0,weight=1)
+    titulo=tk.StringVar()
+    ttk.Label(body,textvariable=titulo,font=('Segoe UI',11,'bold')).grid(sticky='w')
+    tree=ttk.Treeview(body,columns=('fac','ruta','n','tam','ia','kit'),show='headings',height=6,selectmode='browse')
+    for key,label,width in zip(tree['columns'],['Rol / facción','Recorrido','Patrullas','IA/grupo','Tope IA','Equipo'],[126,130,80,74,68,164]):
+        tree.heading(key,text=label)
+        tree.column(key,width=width)
+    tree.grid(row=1,column=0,sticky='ew')
+    scroll=ttk.Scrollbar(body,command=tree.yview)
+    scroll.grid(row=1,column=1,sticky='ns')
+    tree.configure(yscrollcommand=scroll.set)
+    form=ttk.LabelFrame(body,text='Datos de una fila · pulsa Añadir o Actualizar para incorporarlos',padding=6)
+    form.grid(row=2,column=0,sticky='ew',pady=6)
+    campos={}
+    controles={}
+    def rol(cambio=False):
+        fac=campos['faccion'].get()
+        fijo=fac==pf.SNIPER_ROLE
+        if cambio:
+            campos['kit'].set(pf.FACCIONES[fac][1])
+            if fijo:
+                for k,v in dict(min=1,max=1,ruta='ROAMING',saqueo='DEFAULT').items():
+                    campos[k].set(v)
+        for k in ('kit','ruta','min','max'):
+            controles[k].configure(state='disabled' if fijo else ('readonly' if k in opciones else 'normal'))
+
+    opciones={'faccion':list(pf.FACCIONES),'ruta':list(pf.RUTAS),'kit':pf.KITS,'saqueo':['ALL','DEFAULT']}
+    for i,(k,label) in enumerate(zip(list(opciones)+list(pf.LIMITES),
+                                     ['Rol / facción','Recorrido','Equipo','Saqueo']+pf.ETIQUETAS)):
+        x,y=(i%2)*2,i//2
+        ttk.Label(form,text=label).grid(row=y,column=x,sticky='w',padx=4)
+        v=campos[k]=tk.StringVar()
+        if k in opciones:
+            box=ttk.Combobox(form,textvariable=v,values=opciones[k],state='readonly',width=19)
+            if k=='faccion':
+                box.bind('<<ComboboxSelected>>',lambda ev:rol(True))
+        else:
+            box=ttk.Entry(form,textvariable=v,width=10)
+        controles[k]=box
+        box.grid(row=y,column=x+1,sticky='w',padx=4,pady=1)
+
+    def cargar(r):
+        for k,v in campos.items():
+            v.set(r[k])
+        rol()
+
+    def indice():
+        if not tree.selection():
+            raise ValueError('Selecciona una fila.')
+        return int(tree.selection()[0])
+
+    def seleccionar(*_):
+        if tree.winfo_exists() and tree.selection():
+            cargar(rows[indice()])
+
+    def refrescar(i):
+        tree.delete(*tree.get_children())
+        for j,r in enumerate(rows):
+            tree.insert('','end',iid=str(j),values=(r['faccion'],'En posición' if r['faccion']==pf.SNIPER_ROLE else pf.RUTAS[r['ruta']],r['grupos'],
+                        f"{r['min']}–{r['max']}",r['grupos']*r['max'],r['kit']))
+        titulo.set(pf.resumen(rows))
+        if rows:
+            key=str(min(i,len(rows)-1))
+            tree.selection_set(key)
+            tree.see(key)
+            seleccionar()
+        else:
+            cargar(pf.fila('Civilian'))
+
+    def datos():
+        try:
+            r={k:int(v.get()) if k in pf.LIMITES else v.get() for k,v in campos.items()}
+        except ValueError:
+            raise ValueError('Usa números enteros en los campos numéricos.')
+        if tree.selection() and 'puntos' in rows[indice()]:
+            r['puntos']=rows[indice()]['puntos']
+        pf.filas(pf.LIBRE,[r])
+        return r
+
+    def accion(modo):
+        try:
+            if modo=='Aceptar lista':
+                if rows and datos()!=rows[indice()]:
+                    raise ValueError('Hay cambios sin incorporar. Pulsa Actualizar fila o Añadir fila.')
+                if not rows and not messagebox.askyesno('Sin IA','¿Desactivar las patrullas de Expansion?',parent=top):
+                    return
+                aceptar(pf.filas(pf.LIBRE,rows))
+                top.destroy()
+                return
+            if modo=='Añadir fila':
+                pf.exigir(len(rows)<100,'Máximo 100 filas.')
+                i=len(rows)
+                nueva=datos()
+                nueva.pop("puntos",None)
+                pf.filas(pf.LIBRE,rows+[nueva])
+                rows.append(nueva)
+            else:
+                i=indice()
+                if modo=='Eliminar fila':
+                    rows.pop(i)
+                else:
+                    nueva=datos()
+                    pf.filas(pf.LIBRE,rows[:i]+[nueva]+rows[i+1:])
+                    rows[i]=nueva
+            refrescar(i)
+        except ValueError as exc:
+            messagebox.showerror('Patrullas',str(exc),parent=top)
+
+    tree.bind('<<TreeviewSelect>>',seleccionar)
+    ttk.Label(body,text='ROAMING recorre el mapa. ROAMING_LOCAL usa edificios militares.\nSniper Patrol · un Scout por grupo. Usa el mapa para separar puestos o deja la elección aleatoria.\nALL permite mejoras y suministros. DEFAULT prioriza armas. Una lista vacía desactiva las patrullas.').grid(row=3,column=0,sticky='w')
+    acciones=ttk.Frame(body)
+    acciones.grid(row=4,column=0,pady=5)
+    for nombre in ['Añadir fila','Actualizar fila','Eliminar fila','Aceptar lista']:
+        ttk.Button(acciones,text=nombre,command=lambda n=nombre:accion(n)).pack(side='left',padx=3)
+    refrescar(0)
+
+
+class Barra:
+    def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None):
+        self.ia=None
+        self.jugadores={}
+        self.servidor=servidor
+        self.level=level
+        self.parent=parent
+        self.datos=datos
+        self.cargar=cargar
+        self.estado=estado
+        self.produccion=produccion
+        for titulo,fn in [('Facciones y patrullas…',self.editar),('Mapa…',self.mapa),('Guardar como…',lambda:self.guardar(True)),
+                          ('Importar…',self.importar),('Exportar…',lambda:self.guardar(False)),('Comparar…',self.comparar)]:
+            ttk.Button(frame,text=titulo,command=lambda f=fn:self.run(f)).pack(side='left',expand=True,fill='x',padx=2)
+
+    def run(self,fn):
+        try:
+            fn()
+        except Exception as e:
+            messagebox.showerror('Configuraciones',str(e),parent=self.parent)
+
+    def incluir(self,d):
+        if self.jugadores: d['jugadores']=self.jugadores.copy()
+        if self.level.get()==pf.LIBRE:
+            d['ia']=self.ia
+        return d
+
+    def aceptar(self,rows):
+        self.ia=rows
+        self.level.set(pf.LIBRE)
+        self.estado.set(pf.resumen(rows)+' · '+('Pendiente de aplicar' if self.produccion else 'Pulsa Simular'))
+
+    def filas(self):
+        return pf.filas(self.level.get(),self.ia if self.level.get()==pf.LIBRE else None)
+
+    def editar(self):
+        editor(self.parent,self.filas(),self.aceptar)
+
+    def mapa(self):
+        from mapa import Mapa
+        Mapa(self.parent,self.filas(),self.aceptar,self.servidor() if self.servidor else None)
+
+    def elegir(self):
+        ruta=filedialog.askopenfilename(parent=self.parent,title='Selecciona un perfil o ensayo',
+                    initialdir=str(pf.BIB),filetypes=[('Configuración','*.json')])
+        return pf.importar(ruta) if ruta else None
+
+    def importar(self):
+        d=self.elegir()
+        if d:
+            self.cargar(d)
+            self.estado.set('Perfil importado · '+pf.resumen(pf.filas(d['level'],d.get('ia')))+
+                            (' · Pendiente de aplicar' if self.produccion else ' · Simulación local'))
+
+    def guardar(self,biblioteca):
+        d=pf.validar(self.datos())
+        if biblioteca:
+            pf.BIB.mkdir(exist_ok=True)
+        ruta=filedialog.asksaveasfilename(parent=self.parent,initialdir=str(pf.BIB if biblioteca else pf.BASE),
+             title='Elige un nombre nuevo',defaultextension='.json',filetypes=[('Configuración','*.json')])
+        if ruta:
+            try:
+                pf.exportar(ruta,d)
+            except FileExistsError:
+                raise ValueError('Ya existe ese archivo. Usa un nombre nuevo para conservar el anterior.')
+            self.estado.set('Perfil guardado en '+ruta)
+
+    def comparar(self):
+        d=self.elegir()
+        if d:
+            mostrar(self.parent,'Comparar · panel → archivo',pf.diferencias(self.datos(),d))

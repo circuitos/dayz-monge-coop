@@ -1,0 +1,615 @@
+"""Pruebas sin juego. Pasar como argumento la ruta oficial dayzOffline.chernarusplus."""
+import sys, tempfile, unittest, runpy
+from pathlib import Path
+from unittest.mock import patch
+ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'MongeCo-op'))
+import motor as m
+from motor import equipo as e
+CE=Path(sys.argv.pop(1)).resolve()
+class Pruebas(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory(dir=ROOT)
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)/'Program Files (x86)'/'Steam'/'steamapps'/'common'/'DayZServer'
+        root.mkdir(parents=True)
+        self.a=a=m.Server(root,root/'mods')
+        (root/m.EXE).touch()
+        a.src.mkdir(parents=True)
+        for f in ('init.c','cfgweather.xml','cfgplayerspawnpoints.xml','cfggameplay.json'):
+            m.shutil.copyfile(CE/f,a.src/f)
+        for folder in a.mods:
+            for d,f in [('addons','mod.pbo'),('keys','public.bikey')]:
+                (folder/d).mkdir(parents=True)
+                (folder/d/f).touch()
+        stop=patch('motor.stopped')
+        stop.start()
+        self.addCleanup(stop.stop)
+        a.prepare(m.secrets.token_hex(12),True,True)
+        a.ai.parent.mkdir(parents=True)
+        rows=[dict(Behaviour='ROAMING',Waypoints=[[i,0,i]],LoadBalancingCategory='Survivor') for i in range(11)]
+        rows.append(dict(Behaviour='ROAMING_LOCAL',ObjectClassName='Land_Mil_Barracks1',LoadBalancingCategory='MilitaryRoaming',Waypoints=[[0,0,0]]))
+        m.dump(a.ai,dict(m_Version=32,Patrols=rows,LoadBalancingCategories={}))
+        folder=a.profile/'ExpansionMod/Loadouts'
+        folder.mkdir(parents=True)
+        for name in ('Survivor','West','Bandit'):
+            m.dump(folder/(name+'Loadout.json'),dict(simulado=True))
+
+    def test_perfiles_portables(self):
+        import perfiles as pf
+        import simulador as sim
+        import json
+        a=self.a
+        for path in pf.BIB.glob('*.json'):
+            d=pf.importar(path)
+            a.apply(**d)
+            self.assertEqual(pf.diferencias(a.settings(),d),'Sin diferencias de juego.')
+            instalado=m.read(a.ai)
+            ejemplo=json.loads(sim.simular(d)['AIPatrolSettings.json'])
+            # La misión mínima de prueba contiene menos orígenes que el mapa oficial.
+            def por_categoria(item):
+                tipos={}
+                for fila in item['Patrols']:
+                    tipos[fila['LoadBalancingCategory']]={k:v for k,v in fila.items()
+                        if k not in ('Name','Waypoints','ObjectClassName')}
+                return tipos,item['LoadBalancingCategories'],item['Enabled']
+            self.assertEqual(por_categoria(instalado),por_categoria(ejemplo))
+            reales=[p['Waypoints'][0][0] for p in m.read(a.ai)['Patrols'] if p['Behaviour']=='ROAMING']
+            if reales: self.assertEqual(sorted(reales),list(range(11)))
+        d=pf.importar(pf.BIB/'Frontera.json')
+        a.apply(**d)
+        self.assertEqual(pf.totales(d['ia']),(4,8,17))
+        caps=m.read(a.ai)['LoadBalancingCategories']
+        self.assertEqual(caps['Bandidos_2'][0]['MaxPatrols'],2)
+        self.assertEqual(caps['Bandidos_3'][0]['MaxPatrols'],1)
+        self.assertEqual(pf.importar(a.d/'ajustes.json'),d)
+
+    def test_plantilla_insuficiente(self):
+        import perfiles as pf
+        import simulador as sim
+        a=self.a
+        original=a.ai.read_bytes()
+        for ia in ([pf.fila('Raiders',12)],[pf.fila('East')],[pf.fila('West'),pf.fila('East')]):
+            with self.assertRaises(ValueError):
+                a.apply(**dict(sim.INICIO,level=pf.LIBRE,ia=ia))
+            self.assertEqual(original,a.ai.read_bytes())
+            self.assertFalse(a.copies.exists())
+
+    def test_exportar(self):
+        import perfiles as pf
+        import simulador as sim
+        a=self.a
+        destino=a.s/'perfil.json'
+        d=dict(sim.INICIO,level=pf.LIBRE,ia=[pf.fila('Mercenaries')],gear=e.CUSTOM,custom={'Body':'TShirt_Green'})
+        pf.exportar(destino,d)
+        self.assertEqual(pf.importar(destino),pf.validar(d))
+        self.assertIn('Mercenaries',pf.diferencias(sim.INICIO,d))
+        self.assertNotIn('password',destino.read_text())
+        self.assertNotIn(str(a.s),destino.read_text())
+        with self.assertRaises(FileExistsError): pf.exportar(destino,d)
+        with self.assertRaises(ValueError): pf.exportar(a.d/'ajustes.json',d)
+        m.dump(destino,sim.INICIO)
+        self.assertEqual(pf.importar(destino),pf.validar(sim.INICIO))
+        for bad in [dict(d,rutas='privado'),dict(d,night='inf'),dict(d,ia=[dict(d['ia'][0],kit='../Viaje')]),
+                    dict(d,ia=[dict(d['ia'][0],desde=2001)]),dict(d,ia=[dict(d['ia'][0],max=0)]),
+                    dict(d,ia=[dict(d['ia'][0],prob=120)]),dict(d,ia=[dict(d['ia'][0],grupos=True)])]:
+            m.dump(destino,bad)
+            with self.assertRaises(ValueError): pf.importar(destino)
+
+    def test_registros(self):
+        import seguimiento as sg
+        perfil=self.a.profile
+        self.assertIn('Sin muestras',sg.informe(perfil)[0])
+        f=perfil/'ExpansionMod/Logs/ExpLog_prueba.log'
+        f.parent.mkdir()
+        f.write_text("""[AI Patrol 001] Global patrol count: 2
+[AI Patrol 002] Global patrol count: 3
+[AI Object Patrol 002] Global Expansion AI count: 5 alive, 2 deceased
+[AI Patrol 002] Bandidos_2 category patrol count: 1
+[AI Patrol 002] Spawning 1 Bandidos_2 bots at XYZ""")
+        a,b=sg.informe(perfil)
+        self.assertIn('IA vivas 5',a)
+        self.assertIn('Patrullas 3',a)
+        self.assertIn('Bandidos_2 · 1',b)
+        self.assertIn('Spawning',b)
+        self.assertIn('Sin muestras',sg.informe(perfil,f.stat().st_mtime+1)[0])
+
+    def test_editor_ia(self):
+        import tkinter as tk
+        import opciones,perfiles as pf,seguimiento
+        from pruebas_modos import widgets
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        errores=[]
+        root.report_callback_exception=lambda t,v,tb: errores.append(v)
+        resultado=[]
+        opciones.editor(root,pf.filas('Equilibrado'),resultado.append)
+        root.update_idletasks()
+        def botones():
+            return {b.cget('text'):b for b in widgets(root) if b.winfo_class()=='TButton'}
+        with patch('tkinter.messagebox.showerror') as err:
+            combos=[w for w in widgets(root) if w.winfo_class()=='TCombobox']
+            combos[1].set('ROAMING_LOCAL')
+            combos[0].set(pf.SNIPER_ROLE)
+            combos[0].event_generate('<<ComboboxSelected>>')
+            self.assertEqual(combos[1].get(),'ROAMING')
+            self.assertTrue(combos[1].instate(['disabled']))
+            botones()['Añadir fila'].invoke()
+            botones()['Aceptar lista'].invoke()
+            self.assertEqual(resultado[0][-1]['max'],1)
+            self.assertEqual(len(resultado[0]),4)
+            err.assert_not_called()
+        class Proceso:
+            returncode=0
+            def poll(self): return self.returncode
+        seguimiento.parada(root,Proceso(),lambda:resultado.append('reinicio simulado'))
+        botones()['Arrancar de nuevo'].invoke()
+        self.assertEqual(resultado[-1],'reinicio simulado')
+        self.assertFalse(errores,errores)
+
+    def test_panel_importacion(self):
+        import tkinter as tk
+        import perfiles as pf
+        from pruebas_modos import widgets
+        ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
+        rt=tk.Tk()
+        rt.withdraw()
+        self.addCleanup(rt.destroy)
+        errores=[]
+        rt.report_callback_exception=lambda t,v,tb: errores.append(v)
+        def boton(root,title):
+            return next(b for b in widgets(root) if b.winfo_class()=='TButton' and b.cget('text')==title)
+        perfil=str(pf.BIB/'Frontera.json')
+        destino=self.a.s/'prueba.json'
+        with patch.dict(ui['main'].__globals__,BASE=self.a.s,detect=lambda:(str(self.a.s),str(self.a.mods[0].parent))), patch('tkinter.filedialog.askopenfilename',return_value=perfil), patch('tkinter.filedialog.asksaveasfilename',return_value=str(destino)), patch('tkinter.messagebox.showerror') as error, patch('tkinter.messagebox.askyesno',return_value=True), patch.object(tk,'Tk',return_value=rt), patch.object(rt,'mainloop'), patch.object(rt,'deiconify'):
+            ui['main']()
+            boton(rt,'Importar…').invoke()
+            boton(rt,'Exportar…').invoke()
+            self.assertEqual(pf.importar(destino),pf.importar(perfil))
+            def anfitrion(win):
+                with patch('opciones.mostrar') as ver:
+                    boton(win,'Comparar…').invoke()
+                    self.assertIn('Mercenaries',ver.call_args[0][2])
+                boton(win,'Importar…').invoke()
+                self.assertFalse(self.a.original.exists())
+                with patch('opciones.confirmar',return_value=True):
+                    boton(win,'3   Aplicar').invoke()
+                boton(win,'Volver a Desarrollo').invoke()
+            with patch.object(rt,'wait_window',side_effect=anfitrion):
+                boton(rt,'Pasar a Producción…').invoke()
+            self.assertFalse(errores,errores)
+            error.assert_not_called()
+            self.assertEqual(self.a.settings(),pf.importar(perfil))
+
+    def test_mapa_interactivo(self):
+        import tkinter as tk
+        import mapa,perfiles as pf
+        from types import SimpleNamespace
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        errores=[]
+        root.report_callback_exception=lambda t,v,tb:errores.append(v)
+        salida=[]
+        rows=pf.filas('Equilibrado')
+        v=mapa.Mapa(root,rows,salida.append)
+        root.update_idletasks()
+        self.assertEqual(len(v.pts[2]),31)
+        self.assertGreaterEqual(len(v.pts[0]),3)
+        sendero=v.capa.get()=='Senderismo'
+        self.assertEqual((v.im.width(),v.im.height()),(450,421) if sendero else (512,512))
+        v.escala(1)
+        self.assertEqual(v.size,900 if sendero else 1024)
+        v.capa.set('Vista aérea')
+        v.cambiar_capa()
+        self.assertEqual(v.size,1024)
+        self.assertEqual(mapa.metros(*mapa.pixel([6090,7010],v.size),v.size),[6090,7010])
+        v.escala(-1)
+        with patch('tkinter.messagebox.askyesno',return_value=True),patch('tkinter.messagebox.showwarning') as alerta:
+            def raton(x,z):
+                a,b=v.xy([x,z])
+                return SimpleNamespace(x=a-v.cv.canvasx(0),y=b-v.cv.canvasy(0))
+            v.pulsar(raton(4050,8100))
+            v.soltar(raton(4050,8100))
+            self.assertIn([4050,8100],v.rows[0]['puntos'])
+            v.pulsar(raton(4050,8100))
+            v.soltar(raton(4680,8400))
+            self.assertIn([4680,8400],v.rows[0]['puntos'])
+            v.deshacer()
+            self.assertIn([4050,8100],v.rows[0]['puntos'])
+            v.combo.current(2)
+            v.cambiar()
+            v.nuevo()
+            v.modificar([4500,9500],True)
+            v.modificar([5600,6500],True)
+            v.guardar()
+            alerta.assert_not_called()
+        self.assertFalse(errores,errores)
+        self.assertNotIn('puntos',rows[0])
+        self.assertEqual(len(salida[0][2]['puntos']),2)
+
+    def test_mapa_perfil_real_simulado(self):
+        import mapa,perfiles as pf,simulador as sim
+        a=self.a
+        obj,edif,_=mapa.fuentes(a)
+        rows=pf.filas('Equilibrado')
+        rows[0]['puntos']=[[5000,7100],[6000,6200],[4100,3500]]
+        rows[2]['puntos']=[[4500,9500],[5600,6500]]
+        destino=a.s/'mapa.json'
+        pf.exportar(destino,dict(sim.INICIO,ia=rows,level=pf.LIBRE))
+        data=pf.importar(destino)
+        self.assertEqual(data['ia'],rows)
+        a.apply(**data)
+        ai=m.read(a.ai)
+        self.assertEqual(a.settings()['ia'],rows)
+        self.assertEqual(mapa.candidatos(rows,obj,edif)[0],rows[0]['puntos'])
+        self.assertEqual(ai['LoadBalancingCategories']['Global'][0]['MaxPatrols'],8)
+        west=[x for x in ai['Patrols'] if x['Faction']=='West']
+        self.assertEqual([x['Waypoints'] for x in west],[[[4500,0,9500]],[[5600,0,6500]]])
+        self.assertTrue(all(not x['ObjectClassName'] and x['Behaviour']=='ROAMING_LOCAL' for x in west))
+        self.assertEqual(m.read(a.original),obj)
+        a.apply('Equilibrado',True,True)
+        self.assertTrue(any(x.get('ObjectClassName') for x in m.read(a.ai)['Patrols']))
+
+    def test_mapa_validacion(self):
+        import mapa,perfiles as pf
+        for pt in ([1,1],[15359,15359],[3502,2801]):
+            self.assertEqual(mapa.metros(*mapa.pixel(pt,2048),2048),pt)
+        for pts in ([],[[100,0]],[[10,15360]],[[1,1],[1,1]],[[20,False]],[[5,4,3]]):
+            with self.assertRaises(ValueError):
+                pf.filas(pf.LIBRE,[dict(pf.fila('Raiders'),puntos=pts)])
+        obj,edif,_=mapa.fuentes()
+        obj['Patrols'][0]['Waypoints']=['7777 0 8888']
+        r=[dict(pf.fila('Raiders'),puntos=[[1240,8800]])]
+        self.assertEqual(pf.patrullas(obj,pf.LIBRE,r)['Patrols'][0]['Waypoints'],['1240 0 8800'])
+
+    def test_arranque(self):
+        a=self.a
+        before=a.cfg.read_bytes()
+        with patch('motor.subprocess.Popen') as launch:
+            a.start()
+            args,kwargs=launch.call_args
+            self.assertEqual(kwargs['cwd'],a.s)
+            cfg='-config='+str(a.cfg.resolve())
+            self.assertEqual([x for x in args[0] if x.startswith('-config=')],[cfg])
+            self.assertIn('"'+cfg+'"',m.subprocess.list2cmdline(args[0]))
+            self.assertIn('-profiles=MongeCo-op/Perfil',args[0])
+            self.assertEqual(before,a.cfg.read_bytes())
+            a.cfg.write_bytes(b'')
+            with self.assertRaises(ValueError): a.start()
+            a.cfg.unlink()
+            with self.assertRaises(ValueError): a.start()
+            launch.assert_called_once()
+
+    def test_perfiles(self):
+        a=self.a
+        f='cfgplayerspawnpoints.xml'
+        self.assertEqual((a.m/f).read_bytes(),(CE/f).read_bytes())
+        for level,count,total in zip(m.LEVELS,[4,8,10],[10,21,26]):
+            a.apply(level,True,True)
+            obj=m.read(a.ai)
+            cats=obj['LoadBalancingCategories']
+            self.assertEqual(cats['Global'][0]['MaxPatrols'],count)
+            sizes={row['LoadBalancingCategory']:row['NumberOfAIMax'] for row in obj['Patrols']}
+            self.assertEqual(sum(sizes[c]*cats[c][0]['MaxPatrols'] for c in sizes),total)
+            pts=[str(p['Waypoints']) for p in obj['Patrols'] if p['Behaviour']=='ROAMING']
+            self.assertEqual(len(set(pts)),11)
+        xml=m.ET.parse(a.m/f)
+        self.assertEqual(xml.findtext('fresh/group_params/lifetime'),'300')
+        self.assertEqual(len(xml.findall('fresh/generator_posbubbles/group/pos')),11)
+        self.assertEqual(m.ET.parse(a.m/'cfgweather.xml').find('rain/limits').get('max'),'0.8')
+        a.apply(level,False,False)
+        self.assertEqual((a.m/f).read_bytes(),(CE/f).read_bytes())
+
+    def test_plazas(self):
+        import jugadores as j, perfiles as pf, simulador
+        a=self.a
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        mision=a.m/'init.c'
+        original=mision.read_bytes()
+        cuentas={k:str(76561197960265729+i) for i,k in enumerate(j.PLAZAS[:2])}
+        d=pf.importar(ROOT/'MongeCo-op/Ejemplos/Lobo-Solitario.json')
+        d['jugadores']['Anfitrión']=dict(gear='Senderista',custom={})
+        self.assertIn('Lobo Solitario',simulador.simular(d)['Resumen'])
+        a.apply(**d,cuentas=cuentas)
+        texto=mision.read_text(encoding='utf8')
+        for x in [*cuentas.values(),'SVD','FNX45','PSO11Optic','AK_Suppressor','ImprovisedSuppressor','GPSReceiver','Honey','TaloonBag_Green']:
+            self.assertIn(x,texto)
+        self.assertEqual(texto.count('"Mag_SVD_10Rnd"'),3)
+        self.assertEqual(texto.count('"Ammo_45ACP", false, 25'),2)
+        self.assertNotIn('spawnGearPresetFiles',m.read(a.m/'cfggameplay.json')['PlayerData'])
+        ruta=a.s/'perfil.json'
+        pf.exportar(ruta,a.settings())
+        self.assertEqual(pf.importar(ruta),d)
+        for uid in cuentas.values(): self.assertNotIn(uid,ruta.read_text('utf8'))
+        d['jugadores']['Invitado 1']['gear']=j.DMR
+        self.assertIn('Invitado 1',pf.diferencias(a.settings(),d))
+        a.apply(**d)
+        texto=mision.read_text(encoding='utf8')
+        self.assertIn('M14',texto)
+        self.assertNotIn('AK_Suppressor',texto)
+        self.assertEqual(texto.count('void MongeCargar'),1)
+        a.apply('Equilibrado',True,True,gear='Cazador')
+        self.assertEqual(mision.read_bytes(),original)
+        self.assertEqual(a.cuentas(),cuentas)
+        self.assertEqual(m.read(a.m/'cfggameplay.json')['PlayerData']['spawnGearPresetFiles'],['MongeEquipo.json'])
+
+    def test_plazas_rechazos(self):
+        import jugadores as j, perfiles as pf
+        a=self.a
+        d=pf.importar(ROOT/'MongeCo-op/Ejemplos/Lobo-Solitario.json')
+        p=a.m/'init.c'
+        id1=str(76561197960265729)
+        for ids in [{},{'Invitado 1':'1"'},{'Invitado 1':id1,'Anfitrión':id1}]:
+            with self.assertRaises(ValueError): a.apply(**d,cuentas=ids)
+        p.write_bytes(b'otra mision')
+        with self.assertRaises(ValueError): a.apply(**d,cuentas={'Invitado 1':id1})
+        self.assertEqual(p.read_bytes(),b'otra mision')
+        d['jugadores']['Invitado 1']['id']=id1
+        with self.assertRaises(ValueError): pf.validar(d)
+
+    def test_plazas_personalizadas(self):
+        import jugadores as j, perfiles as pf
+        a=self.a
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        plazas={'Anfitrión':dict(gear=e.CUSTOM,custom={'Body':'TShirt_Green'}),'Invitado 1':dict(gear=e.VANILLA,custom={})}
+        cuentas={k:str(76561197960265729+i) for i,k in enumerate(plazas)}
+        p=a.m/'init.c'
+        a.apply('Equilibrado',True,True,gear='Sanitario',jugadores=plazas,cuentas=cuentas)
+        t=p.read_text('utf8')
+        for x in ['TShirt_Green','ParamedicJacket_Blue','mongeId = "";']:
+            self.assertIn(x,t)
+        p.write_bytes(b'cambio manual')
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
+        self.assertEqual(p.read_bytes(),b'cambio manual')
+
+    def test_editor_jugadores(self):
+        import jugadores as j, tkinter as tk
+        from types import SimpleNamespace
+        root=tk.Tk()
+        root.withdraw()
+        try:
+            barra=SimpleNamespace(jugadores={},estado=tk.StringVar())
+            j.editor(root,barra,None)
+            top=root.winfo_children()[0]
+            widgets=top.winfo_children()[0].winfo_children()
+            combos=[x for x in widgets if x.winfo_class()=='TCombobox']
+            self.assertEqual(len(combos),5)
+            combos[1].set(j.VSD)
+            next(x for x in widgets if x.winfo_class()=='TButton' and x.cget('text')=='Aceptar asignaciones').invoke()
+            self.assertEqual(barra.jugadores['Invitado 1']['gear'],j.VSD)
+        finally: root.destroy()
+
+    def test_francotiradores(self):
+        import perfiles as pf, mapa, simulador
+        a=self.a
+        rol=pf.fila(pf.SNIPER_ROLE,2)
+        filas=pf.filas('Equilibrado')+[rol]
+        with self.assertRaises(ValueError): pf.filas(pf.LIBRE,[rol,rol])
+        with self.assertRaises(ValueError): pf.filas(pf.LIBRE,[dict(rol,ruta='ROAMING_LOCAL')])
+        with self.assertRaises(ValueError): a.apply(pf.LIBRE,True,True,ia=filas)
+        west=a.profile/'ExpansionMod/Loadouts/WestLoadout.json'
+        m.dump(west,dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')]),dict(ClassName='WEAPON')]))
+        a.apply(pf.LIBRE,True,True,ia=filas)
+        datos=m.read(a.ai)
+        self.assertEqual(len(m.read(west.with_name(pf.SNIPER_LOADOUT+'.json'))['Sets']),1)
+        self.assertEqual(datos['LoadBalancingCategories']['Global'][0]['MaxPatrols'],10)
+        for p in datos['Patrols'][-2:]:
+            self.assertEqual((p['Behaviour'],p['DefaultStance'],p['Faction'],p['NumberOfAIMax']),('HALT','PRONE','West',1))
+            self.assertEqual(len(p['Waypoints']),11)
+        rol['puntos']=[[5000,7100],[6000,8000],[1000,9000]]
+        self.assertEqual(mapa.candidatos(filas,m.read(a.original),{})[-1],rol['puntos'])
+        a.apply(pf.LIBRE,True,True,ia=filas)
+        p,q=m.read(a.ai)['Patrols'][-2:]
+        self.assertFalse(any(pt in q['Waypoints'] for pt in p['Waypoints']))
+        self.assertIn('Sniper Patrol',simulador.simular(a.settings())['Resumen'])
+
+    def test_duo(self):
+        import jugadores as j,perfiles as pf,simulador
+        a=self.a
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        d=pf.importar(ROOT/'MongeCo-op/Ejemplos/Duo.json')
+        self.assertIn(j.CLAUX,simulador.simular(d)['Resumen'])
+        ids={k:str(76561197960265729+i) for i,k in enumerate(j.PLAZAS[:2])}
+        a.apply(**d,cuentas=ids)
+        code=(a.m/'init.c').read_text('utf8')
+        for x in ('MP5K','Winchester70','Rangefinder','PistolSuppressor','GPSReceiver','HuntingOptic','SVD'):
+            self.assertIn(x,code)
+        self.assertEqual(code.count('"Mag_MP5_30Rnd"'),3)
+        self.assertEqual(code.count('"Ammo_9x19", false, 15'),2)
+
+    def test_copia_unica(self):
+        a=self.a
+        p=a.m/'storage_1'
+        p.mkdir()
+        (p/'players.db').write_bytes(b'test')
+        a.apply('Intenso',True,True)
+        copia=a.nueva_partida(a.ultima_copia)
+        self.assertFalse(p.exists())
+        self.assertEqual(len(list(a.copies.iterdir())),1)
+        self.assertTrue((copia/'storage_1-original/players.db').exists())
+
+    def test_diagnostico(self):
+        import informes,seguimiento
+        a=self.a
+        (a.mods[-1]/'mod.cpp').write_text('version = "1.9.88";')
+        self.assertIn('1.9.88',a.diagnostico())
+        d=informes.preparar(a)
+        (a.profile/'nuevo.RPT').write_text('Load existing setting file:$mission:expansion/settings/AIPatrolSettings.json\nUsed memory: 3145728 KB\nENTITY (E): fallo\n')
+        t=informes.resumen(a,d,0)
+        for v in ('3.00 GiB','error en el RPT · 1','AIPatrolSettings detectada'):
+            self.assertIn(v,t)
+        self.assertEqual(seguimiento.extraer('Sniper Patrol category patrol count: 2')[1],{'Sniper Patrol':'2'})
+
+    def test_equipo(self):
+        a=self.a
+        names=set(e.catalog(CE))
+        print('Catálogo',len(names))
+        for name,fields in e.SETS.items():
+            if not fields: continue
+            self.assertFalse({x for v in fields.values() for x in v.split()}-names)
+            a.apply('Equilibrado',True,True,'3,5',2,name)
+            self.assertIn('serverTimeAcceleration = 3.5;',a.cfg.read_text())
+            self.assertEqual(m.read(a.m/'MongeEquipo.json'),e.preset(fields))
+            self.assertEqual(m.read(a.m/'cfggameplay.json')['PlayerData']['spawnGearPresetFiles'],['MongeEquipo.json'])
+        a.apply('Exploración',False,False,1,1,e.CUSTOM,{'Body':'TShirt_Green'})
+        self.assertEqual(a.settings()['custom']['Body'],'TShirt_Green')
+        a.apply('Exploración',False,False)
+        self.assertIn('enableCfgGameplayFile = 0;',a.cfg.read_text())
+        self.assertEqual(m.read(a.m/'cfggameplay.json'),m.read(CE/'cfggameplay.json'))
+
+    def test_rechazos(self):
+        a=self.a
+        for v in (0,-1,65,'nan','inf'):
+            with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,v)
+        m.dump(a.ai,dict(m_Version=33))
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
+        self.assertFalse(a.copies.exists())
+
+    def test_restaurar(self):
+        a=self.a
+        prev=a.backup()
+        a.apply('Intenso',True,True)
+        rename=Path.rename
+        def fail(p,to):
+            if p.name==a.d.name+'.restaurando': raise OSError('simulado')
+            return rename(p,to)
+        with patch.object(Path,'rename',fail),self.assertRaises(OSError): a.restore(prev)
+        self.assertEqual(a.settings()['level'],'Intenso')
+        self.assertIn('Global',m.read(a.ai)['LoadBalancingCategories'])
+        a.restore(prev)
+        self.assertFalse(a.original.exists())
+        self.assertEqual(m.read(a.ai)['LoadBalancingCategories'],{})
+
+    def test_escritura(self):
+        a=self.a
+        cfg=a.cfg.read_bytes()
+        original=m.write
+        def error(p,data):
+            if p==a.ai: raise OSError('simulado')
+            original(p,data)
+        with patch.object(m,'write',error),self.assertRaises(OSError):
+            a.apply('Equilibrado',True,True,6,2,'Militar completo')
+        self.assertEqual(a.cfg.read_bytes(),cfg)
+        self.assertFalse(a.original.exists())
+        self.assertFalse((a.m/'MongeEquipo.json').exists())
+        self.assertEqual(m.read(a.m/'cfggameplay.json'),m.read(CE/'cfggameplay.json'))
+
+    def test_informe(self):
+        import informes as inf
+        a=self.a
+        a.apply('Equilibrado',True,True)
+        rpt=a.profile/'servidor.RPT'
+        rpt.write_text('Average server FPS: 900\n')
+        d=inf.preparar(a)
+        inf.guardar(a,d)
+        d['ram']=1048576
+        with rpt.open('a') as f:
+            f.write('Average server FPS: 25,5\nAverage server FPS: 40.5\n')
+        (a.profile/'script.log').write_text('Global Expansion AI count: 6 alive, 2 deceased\n'
+            'Global Expansion AI count: 2 alive, 4 deceased\nGlobal patrol count: 3\n'
+            'Bandidos_2 category patrol count: 1\n[AI Patrol 001] Spawning secreto\n')
+        p=inf.carpeta(a)/inf.finalizar(a,d,0)
+        t=p.read_text('utf8')
+        for k in ('33.0','1.00 GiB','IA vivas    6','Patrullas    3','Bandidos_2    1','1 y 0','21 IA'):
+            self.assertIn(k,t)
+        self.assertNotIn('secreto',t)
+        self.assertIsNone(inf.recuperar(a))
+
+    def test_parcial(self):
+        import informes as inf
+        a=self.a
+        inf.guardar(a,inf.preparar(a))
+        with patch('motor.stopped',side_effect=ValueError),self.assertRaises(ValueError):
+            inf.recuperar(a)
+        t=(inf.carpeta(a)/inf.recuperar(a)).read_text('utf8')
+        for k in ('parciales','sin muestras','Sin muestras de FPS'):
+            self.assertIn(k,t)
+
+    def test_reinicio_limpio(self):
+        import informes as inf
+        a=self.a
+        cfg=a.cfg.read_bytes()
+        p=a.m/'storage_1'/'players.db'
+        p.parent.mkdir()
+        p.write_bytes(b'prueba')
+        informe=inf.carpeta(a)/inf.finalizar(a,inf.preparar(a),0)
+        copia=a.nueva_partida()
+        self.assertFalse(p.parent.exists())
+        self.assertEqual(cfg,a.cfg.read_bytes())
+        self.assertTrue(a.ai.exists())
+        self.assertEqual((copia/'storage_1-original'/'players.db').read_bytes(),b'prueba')
+        a.restore(copia)
+        self.assertEqual(p.read_bytes(),b'prueba')
+        self.assertTrue(informe.exists())
+
+    def test_rechazar_borrado(self):
+        a=self.a
+        with self.assertRaises(ValueError): a.nueva_partida()
+        p=a.m/'storage_1'
+        p.mkdir()
+        with patch('motor.stopped',side_effect=ValueError),self.assertRaises(ValueError):
+            a.nueva_partida()
+        with patch.object(a,'backup',return_value=str(a.s)),self.assertRaises(ValueError):
+            a.nueva_partida()
+        m.write(a.cfg,'instanceId = 2;')
+        with self.assertRaises(ValueError): a.nueva_partida()
+        self.assertTrue(p.exists())
+
+    def test_botones_sesion(self):
+        import tkinter as tk
+        import informes
+        from unittest.mock import Mock
+        ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
+        a=self.a
+        storage=a.m/'storage_1'
+        storage.mkdir()
+        root=tk.Tk()
+        root.withdraw()
+        win=tk.Toplevel(root)
+        win.withdraw()
+        def widgets(w):
+            for x in w.winfo_children():
+                yield x
+                yield from widgets(x)
+        proc=Mock(returncode=0)
+        proc.poll.return_value=0
+        try:
+            with patch.dict(ui['produccion'].__globals__,detect=lambda:(str(a.s),str(a.mods[0].parent)),BASE=a.s), \
+                 patch.object(m.Server,'start',return_value=proc),patch('tkinter.simpledialog.askstring',return_value=None), \
+                 patch('tkinter.messagebox.showerror') as error,patch('tkinter.messagebox.showinfo'):
+                ui['produccion'](win)
+                botones={x.cget('text'):x for x in widgets(win) if x.winfo_class()=='TButton'}
+                botones['Arrancar'].invoke()
+                botones['Informes'].invoke()
+                self.assertEqual(len(list(informes.carpeta(a).glob('*.txt'))),1)
+                botones['Nueva partida · borrar y arrancar…'].invoke()
+                self.assertTrue(storage.exists())
+                with patch('opciones.confirmar',return_value=True),patch('tkinter.simpledialog.askstring',return_value='BORRAR'):
+                    botones['Aplicar y arrancar'].invoke()
+                    self.assertTrue(storage.exists())
+                    botones['Nueva partida · borrar y arrancar…'].invoke()
+                    self.assertFalse(storage.exists())
+                    self.assertEqual(len(list(a.copies.iterdir())),2)
+                error.assert_not_called()
+                botones['Volver a Desarrollo'].invoke()
+        finally: root.destroy()
+
+    def test_panel(self):
+        import tkinter as tk
+        ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
+        root=tk.Tk()
+        root.withdraw()
+        try:
+            with patch.object(tk,'Tk',return_value=root),patch.object(root,'mainloop'),patch.dict(ui['main'].__globals__,detect=lambda:('',''),BASE=self.a.s):
+                ui['main']()
+                ui['editor'](root,CE,e.SETS['Cazador'],lambda data:None)
+                root.update_idletasks()
+                print('Panel',root.winfo_reqwidth(),root.winfo_reqheight())
+        finally: root.destroy()
+
+if __name__=='__main__': unittest.main(verbosity=2)

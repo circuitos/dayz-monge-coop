@@ -1,0 +1,12 @@
+{
+  "formato": "MongeCo-op/1.4",
+  "partida": {
+    "level": "Intenso",
+    "day": "4.0",
+    "night": "2.0",
+    "gear": "Vanilla",
+    "close": true,
+    "rain": true,
+    "custom": {}
+  }
+}

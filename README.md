@@ -1,0 +1,67 @@
+# MongeCo-op 1.8
+
+Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
+
+Las cuatro pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las veintinueve pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las treinta y tres pruebas locales han pasado. Sigue pendiente la validación real en el anfitrión.
+
+[Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
+
+[Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
+
+## Operaciones de la versión 1.8
+
+- **Aplicar y arrancar** valida los cambios, solicita confirmación, crea una copia, guarda el perfil e inicia el proceso. Al cancelar, el servidor sigue parado.
+- **Nueva partida · borrar y arrancar** exige el servidor parado y escribir BORRAR. Guarda una sola copia previa, aplica los ajustes, verifica la copia de storage_1, aparta el mundo y arranca. Si falla la creación del proceso, intenta devolver el almacenamiento original. La configuración aplicada puede quedar activa. Si el proceso llega a iniciarse y falla después, revisa el RPT y usa Restaurar con la copia fechada antes de volver a jugar. Nunca se activa al actualizar el panel.
+- **Sniper Patrol** se añade desde Facciones y patrullas. Usa una fila con tantos grupos como tiradores. El panel fija automáticamente equipo, ruta y tamaño. Los tiradores pertenecen a West, esperan en posición y pueden moverse al detectar amenazas. Con orígenes automáticos pueden coincidir. Con puntos manuales el mapa reparte los puestos en listas separadas por grupo. Comprueba sobre el terreno visibilidad, pendiente y cobertura.
+- **Black Ops Claux** se elige en Por jugador. Incluye MP5-K con silenciador, M70 con mira de caza, munición, portaplacas, ropa negra, mochila, GPS, telémetro, brújula, herramientas, comida y medicinas. Se usan pantalones cargo, botas de combate y mochila de asalto negros. El cuchillo se guarda en los bolsillos del chaleco si hay espacio. El telémetro lleva su propia pila. Comprueba el cargador interno de la M70, la recámara y los accesorios al nacer.
+- **Diagnóstico** muestra las versiones declaradas en mod.cpp, recuento de PBO y esquemas JSON. Los informes distinguen la memoria del RPT de la RAM observada por el panel. Las señales de lectura de configuración y los posibles errores no certifican que la misión esté lista.
+
+Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **Por jugador**. El ejemplo Duo.json reemplaza el perfil completo por Equilibrado, con Black Ops Claux para el anfitrión y Alex Lobo Solitario VSD para Invitado 1. Introduce los SteamID64 solo en Producción. Los conjuntos se aplican al nacer, sin necesidad de borrar personajes.
+
+## Colaboración
+
+Descarga el [paquete completo 1.8](entregas/MongeCo-op-1.8-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+
+El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
+
+## Equipo por jugador
+
+En Desarrollo pulsa **Por jugador…** y configura hasta cinco plazas. El ejemplo [Lobo Solitario](MongeCo-op/Ejemplos/Lobo-Solitario.json) asigna la VSD al Invitado 1 y deja al resto con Vanilla. Es un perfil completo de Equilibrado. Para conservar vuestros ajustes de partida, cambia solo las plazas desde el panel con la configuración habitual cargada.
+
+En Producción, con el servidor parado, pulsa **Comprobar** antes de editar. En **Por jugador…** elige la plaza de cada uno, escribe su SteamID64 decimal de 17 cifras y selecciona su equipo. Las plazas son etiquetas fijas, independientes del orden de entrada. Las cuentas se asignan manualmente. Elige **Aceptar asignaciones** y **3 Aplicar**. Revisa las diferencias, acepta la copia y arranca. Las vidas existentes conservan el inventario. No hace falta borrar la partida.
+
+Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
+
+## Informes y partidas nuevas
+
+En Producción, inicia el servidor desde el panel y déjalo abierto hasta que termine el proceso. Cada arranque genera un informe, aunque los jugadores salgan y vuelvan a entrar varias veces. Pulsa **Informes** y elige una fecha. Los TXT se guardan en DayZServer/MongeCo-op-Informes, fuera de las copias del mundo. Si cierras el panel antes de tiempo, vuelve a Producción con el servidor parado y las mismas rutas. El informe recuperado será parcial. Evita arrancar por otros medios entre ambas acciones porque podrían mezclarse registros.
+
+**Parar / reiniciar · conservar partida** guía el cierre normal. Para empezar de cero, espera a que termine el proceso, vuelve al panel y usa el botón rojo **Nueva partida · borrar y arrancar…**. Comprueba la ruta y escribe BORRAR. El panel hace una copia completa, compara nombres y tamaños de los archivos de storage_1 y mueve el original a la carpeta de esa copia. Tras confirmar la aplicación, el panel intenta arrancar una sola vez. Se retiran los personajes y el mundo persistente de la instancia 1. Se mantienen los mods, los ajustes, los informes y los datos externos a storage_1. Para deshacerlo, para el servidor y usa Restaurar con la carpeta fechada. Se recuperarán también la configuración y las contraseñas de esa fecha. Las copias son privadas y ocupan espacio. Comprueba el disco antes de encadenar ensayos.
+
+## Mapa opcional
+
+En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía y atribución](MongeCo-op/Cartografia/LICENCIA.txt). Respeta la licencia ADPL-SA de los recursos de Bohemia Interactive.
+
+## Entregas
+
+Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
+
+**Paquete actual** · [MongeCo-op 1.8 ES](entregas/MongeCo-op-1.8-ES.zip)
+
+### Preparar una entrega
+
+1. Actualiza el número de versión, la guía y los cambios. Revisa con `git ls-files MongeCo-op/` que estén todos los archivos necesarios, incluidos los módulos y recursos nuevos. Excluye contraseñas, rutas locales, datos de partida, registros, copias, cachés y archivos personales.
+2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
+
+```powershell
+$version = '1.8.1'
+$zip = "entregas/MongeCo-op-$version-ES.zip"
+if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
+git archive --format=zip --output=$zip HEAD -- MongeCo-op/
+if ($LASTEXITCODE -ne 0) { throw 'Ha fallado la exportación.' }
+python -m zipfile -t $zip
+python -m zipfile -l $zip
+```
+
+3. Comprueba la integridad y el contenido. El ZIP debe contener una única carpeta raíz `MongeCo-op/` con el panel, todos sus módulos, la guía, el prompt, la auditoría y cualquier otro recurso necesario. Extrae en una carpeta vacía y verifica el paquete sin depender de archivos de versiones anteriores.
+4. Actualiza el enlace al paquete actual, añade el ZIP y el README a Git y comprueba que ambos figuren en el commit de entrega. Documenta las pruebas realizadas y las pendientes.

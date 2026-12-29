@@ -1,0 +1,298 @@
+"""Perfiles portables por plaza. Las identidades solo se guardan en la instalación del servidor."""
+import hashlib
+import re
+import tkinter as tk
+from tkinter import ttk, messagebox
+import equipo
+
+PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
+COMUN='Usar equipo común'
+DMR='Alex Lobo Solitario · DMR'
+VSD='Alex Lobo Solitario · VSD'
+LOBOS={DMR:('M14','ACOGOptic_6x','Mag_M14_20Rnd','Ammo_308Win'),
+       VSD:('SVD','PSO11Optic','Mag_SVD_10Rnd','Ammo_762x54')}
+ROPA=dict(Body='HuntingJacket_Summer',Legs='HunterPants_Brown',Feet='HikingBootsLow_Black',
+          Back='HuntingBag',Headgear='BeanieHat_Green',Gloves='WoolGlovesFingerless_Black',
+          Mask='BalaclavaMask_Black',Hips='HipPack_Green',Vest='PlateCarrierVest_Green')
+COMIDA='Honey ZagorkyChocolate ZagorkyPeanuts SodaCan_Kvass'
+UTILES='WeaponCleaningKit LeatherSewingKit DuctTape HuntingKnife BandageDressing TetracyclineAntibiotics Epinephrine Epinephrine PetrolLighter ChernarusMap'
+CLAUX='Black Ops Claux'
+NEGRO=dict(Body='TacticalShirt_Black',Legs='CargoPants_Black',Feet='CombatBoots_Black',
+           Back='AssaultBag_Black',Headgear='BallisticHelmet_Black',Gloves='TacticalGloves_Black',
+           Mask='BalaclavaMask_Black',Vest='PlateCarrierVest_Black')
+OPCIONES=[COMUN,*equipo.SETS,CLAUX,VSD,DMR,equipo.CUSTOM]
+
+
+def validar(plazas,ids=None):
+    if not isinstance(plazas,dict) or set(plazas)-set(PLAZAS):
+        raise ValueError('Revisa las plazas de jugadores.')
+    for plaza,d in plazas.items():
+        if not isinstance(d,dict) or set(d)!={'gear','custom'} or d['gear'] not in OPCIONES[1:] or not isinstance(d['custom'],dict):
+            raise ValueError('Equipo individual incorrecto en '+plaza)
+        if d['gear']==equipo.CUSTOM:
+            if not all(isinstance(v,str) and len(v)<=3000 for v in d['custom'].values()):
+                raise ValueError('Revisa el equipo en '+plaza)
+            equipo.preset(d['custom'])
+        elif d['custom']:
+            raise ValueError('Elige Personalizado para usar clases propias.')
+    if ids is not None:
+        if not isinstance(ids,dict) or set(ids)-set(PLAZAS):
+            raise ValueError('Revisa las identidades locales.')
+        for plaza in set(ids)|set(plazas):
+            v=ids.get(plaza,'')
+            if not isinstance(v,str) or not re.fullmatch(r'7656[0-9]{13}',v) or not 76561197960265729<=int(v)<=76561202255233023:
+                raise ValueError('Falta un SteamID64 válido en '+plaza)
+        if len(set(ids.values()))!=len(ids):
+            raise ValueError('Cada SteamID64 solo puede ocupar una plaza.')
+
+
+def descripcion(d):
+    g=d['gear']
+    if g==CLAUX:
+        return ('Black Ops Claux · MP5-K con silenciador y tres cargadores de 30, Tundra con mira de caza, '
+                'portaplacas y ropa negra, mochila de asalto, GPS, telémetro, brújula, agua, comida y medicinas.')
+    if g in LOBOS:
+        arma,optica,mag,ammo=LOBOS[g]
+        silenciador='normalizado o improvisado' if g==VSD else 'improvisado'
+        return (f'{g} · {arma} + {optica}, silenciador {silenciador}. FX-45 con mira y silenciador. '
+                'Un cargador montado y dos de reserva por arma. 40 cartuchos de fusil y 50 de .45 sueltos. '
+                'Portaplacas con bolsillos y funda, ropa y mochila de caza, GPS con pila, mapa, miel, dos barritas, kvas, reparación y botiquín. '
+                'El peso reduce la resistencia.')
+    return g+(' · '+' '.join(d['custom'].values()) if d['custom'] else '')
+
+
+def editor(parent,barra,editar,mission=None,ids=None):
+    top=tk.Toplevel(parent)
+    top.title('Equipo por jugador · solo al nacer')
+    top.transient(parent)
+    f=ttk.Frame(top,padding=15)
+    f.pack()
+    ttk.Label(f,text='Cada plaza sustituye al equipo común solo para ese jugador.',font=('Segoe UI',11,'bold')).grid(row=0,columnspan=4,sticky='w')
+    ttk.Label(f,text='Plaza').grid(row=1,column=0,sticky='w')
+    ttk.Label(f,text='Conjunto inicial').grid(row=1,column=1,sticky='w')
+    if ids is not None:
+        ttk.Label(f,text='SteamID64 local').grid(row=1,column=3)
+    filas={}
+    detalle=tk.StringVar()
+    def configurar(plaza,i):
+        actual=barra.jugadores.get(plaza,{})
+        nombre=tk.StringVar(value=actual.get('gear',COMUN))
+        cuenta=tk.StringVar(value=(ids or {}).get(plaza,''))
+        campos=actual.get('custom',{}).copy()
+        filas[plaza]=(nombre,campos,cuenta)
+        ttk.Label(f,text=plaza).grid(row=i,column=0,sticky='w')
+        combo=ttk.Combobox(f,textvariable=nombre,values=OPCIONES,width=30,state='readonly')
+        combo.grid(row=i,column=1,padx=5,pady=4)
+        def ver(*args):
+            detalle.set(plaza+' · '+descripcion(dict(gear=nombre.get(),custom=campos if nombre.get()==equipo.CUSTOM else {}))[:380])
+        combo.bind('<<ComboboxSelected>>',ver)
+        combo.bind('<FocusIn>',ver)
+        def aceptar(datos):
+            campos.clear()
+            campos.update(datos)
+            nombre.set(equipo.CUSTOM)
+            ver()
+            top.after_idle(top.grab_set)
+        def abrir():
+            if nombre.get() in LOBOS or nombre.get()==CLAUX:
+                ver()
+                messagebox.showinfo('Conjunto especial','El conjunto usa accesorios anidados y cantidades exactas. Elige Personalizado para crear otro equipo desde cero.',parent=top)
+                return
+            try:
+                editar(top,mission,equipo.SETS.get(nombre.get(),campos),aceptar)
+            except Exception as exc:
+                messagebox.showerror('Editor',str(exc),parent=top)
+        ttk.Button(f,text='Editar…',command=abrir).grid(row=i,column=2)
+        if ids is not None:
+            ttk.Entry(f,textvariable=cuenta,width=21).grid(row=i,column=3,padx=5)
+    for i,plaza in enumerate(PLAZAS,2):
+        configurar(plaza,i)
+    detalle.set('Los identificadores se introducen en Producción y quedan fuera de los perfiles exportados.')
+    ttk.Label(f,textvariable=detalle,wraplength=510,justify='left').grid(row=7,columnspan=4,sticky='w',pady=8)
+    def guardar():
+        plazas={k:dict(gear=v.get(),custom=c if v.get()==equipo.CUSTOM else {}) for k,(v,c,_) in filas.items() if v.get()!=COMUN}
+        locales={k:q.get().strip() for k,(_,_,q) in filas.items() if q.get().strip()}
+        try:
+            validar(plazas,locales if ids is not None else None)
+        except ValueError as exc:
+            messagebox.showerror('Equipo individual',str(exc),parent=top)
+            return
+        barra.jugadores=plazas
+        if ids is not None:
+            ids.clear()
+            ids.update(locales)
+        top.destroy()
+        barra.estado.set('Plazas con equipo propio · %d. '%len(plazas)+('Pendiente de 3 Aplicar.' if ids is not None else 'Pulsa Simular o Exportar.'))
+    ttk.Button(f,text='Cancelar',command=top.destroy).grid(row=8,column=0)
+    ttk.Button(f,text='Aceptar asignaciones',command=guardar).grid(row=8,column=1)
+    top.grab_set()
+
+
+AYUDAS=r'''
+    EntityAI MongeCrear(EntityAI padre, string tipo, bool equipado = false, int cantidad = -1)
+    {
+        EntityAI objeto;
+        if (padre)
+        {
+            if (equipado)
+                objeto = padre.GetInventory().CreateAttachment(tipo);
+            else
+                objeto = padre.GetInventory().CreateInInventory(tipo);
+        }
+        if (!objeto)
+        {
+            Print("[MongeEquipo] No se pudo colocar " + tipo);
+            return null;
+        }
+        Magazine cargador = Magazine.Cast(objeto);
+        if (cargador)
+        {
+            if (cantidad < 0)
+                cantidad = cargador.GetAmmoMax();
+            cargador.ServerSetAmmoCount(cantidad);
+        }
+        return objeto;
+    }
+
+    void MongeCargar(EntityAI arma, string tipo)
+    {
+        Weapon_Base fusil = Weapon_Base.Cast(arma);
+        if (!fusil || !fusil.SpawnAttachedMagazine(tipo, 0))
+            Print("[MongeEquipo] No se pudo montar " + tipo);
+    }
+'''
+
+
+def lineas(d):
+    g=d['gear']
+    if g==equipo.VANILLA:
+        return []
+    out=['player.RemoveAllItems();','EntityAI pieza;']
+    campos=NEGRO if g==CLAUX else ROPA if g in LOBOS else d['custom'] if g==equipo.CUSTOM else equipo.SETS[g]
+    for k in equipo.SLOTS:
+        if k=='Cargo' or not campos.get(k,'').strip():
+            continue
+        nombre,*extras=campos[k].split()
+        out.append(f'pieza = MongeCrear(player, "{nombre}", true);')
+        for x in extras:
+            out.append(f'MongeCrear(pieza, "{x}", true);')
+    if g==CLAUX:
+        out.extend(['EntityAI chaleco = player.FindAttachmentBySlotName("Vest");',
+            'EntityAI bolsillos = MongeCrear(chaleco, "PlateCarrierPouches_Black", true);',
+            'MongeCrear(chaleco, "PlateCarrierHolster_Black", true);',
+            'if (!MongeCrear(bolsillos, "HuntingKnife")) MongeCrear(player, "HuntingKnife");',
+            'pieza = MongeCrear(player, "MP5K", true);',
+            'MongeCrear(pieza, "MP5_PlasticHndgrd", true);',
+            'MongeCrear(pieza, "MP5k_StockBttstck", true);',
+            'MongeCrear(pieza, "PistolSuppressor", true);',
+            'MongeCargar(pieza, "Mag_MP5_30Rnd");',
+            'pieza = MongeCrear(player, "Winchester70", true);',
+            'MongeCrear(pieza, "HuntingOptic", true);',
+            'Weapon_Base tundra = Weapon_Base.Cast(pieza);',
+            'if (!tundra || !tundra.SpawnAmmo("", 0))',
+            '    MongeCrear(player, "Ammo_308Win", false, 5);',
+            'EntityAI mochila = player.FindAttachmentBySlotName("Back");',
+            'if (!MongeCrear(mochila, "Hatchet")) MongeCrear(player, "Hatchet");',
+            'if (!MongeCrear(mochila, "Canteen")) MongeCrear(player, "Canteen");',
+            'pieza = MongeCrear(mochila, "Rangefinder");',
+            'if (!pieza) pieza = MongeCrear(player, "Rangefinder");',
+            'MongeCrear(pieza, "Battery9V", true);',
+            'pieza = MongeCrear(player, "GPSReceiver");',
+            'MongeCrear(pieza, "Battery9V", true);',
+            'MongeCrear(player, "Ammo_9x19", false, 15);',
+            'MongeCrear(player, "Ammo_9x19", false, 15);',
+            'MongeCrear(player, "Ammo_308Win", false, 20);'])
+        for x in ('Mag_MP5_30Rnd Mag_MP5_30Rnd Compass BandageDressing BandageDressing '
+                  'TetracyclineAntibiotics PurificationTablets VitaminBottle PetrolLighter TunaCan TunaCan Zagorky').split():
+            out.append(f'MongeCrear(player, "{x}");')
+    elif g in LOBOS:
+        arma,optica,mag,ammo=LOBOS[g]
+        out.extend(['EntityAI chaleco = player.FindAttachmentBySlotName("Vest");',
+            'MongeCrear(chaleco, "PlateCarrierPouches_Green", true);',
+            'EntityAI funda = MongeCrear(chaleco, "PlateCarrierHolster_Green", true);',
+            'pieza = MongeCrear(funda, "FNX45", true);',
+            'if (!pieza) pieza = MongeCrear(player, "FNX45");',
+            'MongeCrear(pieza, "PistolSuppressor", true);',
+            'MongeCrear(pieza, "FNP45_MRDSOptic", true);',
+            'MongeCargar(pieza, "Mag_FNX45_15Rnd");',
+            f'pieza = MongeCrear(player, "{arma}", true);',
+            f'EntityAI mira = MongeCrear(pieza, "{optica}", true);'])
+        if g==VSD:
+            out.extend(['if (mira) MongeCrear(mira, "Battery9V", true);',
+                        'if (!MongeCrear(pieza, "AK_Suppressor", true))',
+                        '    MongeCrear(pieza, "ImprovisedSuppressor", true);'])
+        else:
+            out.append('MongeCrear(pieza, "ImprovisedSuppressor", true);')
+        out.extend([f'MongeCargar(pieza, "{mag}");',
+            'pieza = MongeCrear(player, "GPSReceiver");',
+            'MongeCrear(pieza, "Battery9V", true);'])
+        for x in [mag,mag,'Mag_FNX45_15Rnd','Mag_FNX45_15Rnd',*COMIDA.split()]:
+            out.append(f'MongeCrear(player, "{x}");')
+        for x,n in [(ammo,20),(ammo,20),('Ammo_45ACP',25),('Ammo_45ACP',25)]:
+            out.append(f'MongeCrear(player, "{x}", false, {n});')
+        for x in [*UTILES.split(),'ImprovisedSuppressor']:
+            out.append(f'MongeCrear(player, "{x}");')
+    else:
+        for x in campos.get('Cargo','').split():
+            out.append(f'MongeCrear(player, "{x}");')
+    return out
+
+
+def generar(base,plazas,ids,comun):
+    validar(plazas,ids)
+    if not plazas:
+        return base
+    texto=base.decode('utf8')
+    patron=r'override\s+void\s+StartingEquipSetup\s*\(\s*PlayerBase\s+player\s*,\s*bool\s+clothesChosen\s*\)\s*\{'
+    matches=list(re.finditer(patron,texto))
+    if len(matches)!=1 or 'MongeCrear' in texto:
+        raise ValueError('No se reconoce la función de equipo de init.c. Se conserva la misión.')
+    m=matches[0]
+    funciones=[AYUDAS]
+    cuerpo=['if (player && player.GetIdentity())','{','    string mongeId = player.GetIdentity().GetPlainId();']
+    for i,k in enumerate([*plazas,None]):
+        d=plazas[k] if k else comun
+        codigo=lineas(d)
+        if codigo:
+            codigo.append('Print("[MongeEquipo] Fin del conjunto '+str(i+1)+'");')
+            funciones.append('    void MongeKit%d(PlayerBase player)\n    {\n        '%i+'\n        '.join(codigo)+'\n    }\n')
+        if k:
+            cuerpo.extend([f'    if (mongeId == "{ids[k]}")','    {'])
+            if codigo:
+                cuerpo.extend([f'        MongeKit{i}(player);','        return;'])
+            else:
+                cuerpo.append('        mongeId = "";')
+            cuerpo.append('    }')
+        elif codigo:
+            cuerpo.extend(['    if (mongeId != "")','    {',f'        MongeKit{i}(player);','        return;','    }'])
+    cuerpo.append('}')
+    return (texto[:m.start()]+'\n'.join(funciones)+'\n    '+m.group()+'\n        '+'\n        '.join(cuerpo)+texto[m.end():]).encode('utf8')
+
+
+def cambios(a,plazas,ids,comun):
+    path=a.m/'init.c'
+    control=a.d/'equipo-mision.json'
+    if not plazas and not a.settings().get('jugadores'):
+        return {}
+    if a.settings().get('jugadores') and not control.exists():
+        raise ValueError('Falta el respaldo de init.c. Revisa la copia antes de continuar.')
+    import motor
+    actual=path.read_bytes()
+    if control.exists() and a.settings().get('jugadores'):
+        estado=motor.read(control)
+        if hashlib.sha256(actual).hexdigest()!=estado['hash']:
+            raise ValueError('init.c ha cambiado fuera del panel. Revisa la misión antes de aplicar.')
+        base=estado['base'].encode('utf8')
+    else:
+        base=actual
+    if plazas and base.replace(b'\r\n',b'\n')!=(a.src/'init.c').read_bytes().replace(b'\r\n',b'\n'):
+        raise ValueError('Solo se admite el init.c original de Chernarus para equipos por jugador.')
+    if plazas:
+        catalogo=set(equipo.catalog(a.m))
+        for kit in [*plazas.values(),comun]:
+            clases=set(re.findall(r'"([A-Za-z0-9_]+)"',' '.join(lineas(kit))))-{'Vest','Back'}
+            faltan=clases-catalogo
+            if faltan:
+                raise ValueError('Clases fuera de types.xml para el equipo por jugador · '+', '.join(sorted(faltan)))
+    nuevo=generar(base,plazas,ids,comun)
+    return {path:nuevo,control:dict(base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}

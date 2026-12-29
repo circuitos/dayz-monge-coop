@@ -1,0 +1,117 @@
+"""Pruebas independientes de Steam, DayZ y el repositorio de economía."""
+import json
+import runpy
+import sys
+import tempfile
+import tkinter as tk
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
+
+ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'MongeCo-op'))
+import simulador as sim
+import equipo
+
+
+def widgets(root):
+    for child in root.winfo_children():
+        yield child
+        yield from widgets(child)
+
+
+class Modos(unittest.TestCase):
+    def setUp(self):
+        stack=ExitStack()
+        self.addCleanup(stack.close)
+        self.base=Path(stack.enter_context(tempfile.TemporaryDirectory(dir=ROOT)))
+        stack.enter_context(patch.object(sim,'CARPETA',self.base/'Desarrollo'))
+        self.bloqueados=[stack.enter_context(patch(dest,side_effect=AssertionError(dest)))
+                         for dest in ('motor.detect','motor.Server.start','motor.Server.prepare',
+                                      'motor.Server.apply','subprocess.Popen','socket.socket',
+                                      'os.startfile','webbrowser.open')]
+
+    def tearDown(self):
+        for fn in self.bloqueados:
+            fn.assert_not_called()
+
+    def test_perfiles_y_reloj(self):
+        for nivel,total in zip(sim.LEVELS,[10,21,26]):
+            for equipo_inicial in equipo.SETS:
+                vista=sim.simular(dict(sim.INICIO,level=nivel,gear=equipo_inicial,day='3,5'))
+                self.assertIn(f'y {total} IA',vista['Resumen'])
+                self.assertIn('Noche ×7',vista['Resumen'])
+                self.assertEqual('MongeEquipo.json' in vista,equipo_inicial!='Vanilla')
+                self.assertNotIn('password',vista['serverDZ.cfg'])
+                for nombre,contenido in vista.items():
+                    if nombre.endswith('.json'): json.loads(contenido)
+                    if nombre.endswith('.xml'): ET.fromstring(contenido)
+        self.assertFalse(sim.CARPETA.exists())
+
+    def test_guia_rondadora(self):
+        import perfiles
+        ejemplo=perfiles.importar(ROOT/'MongeCo-op/Ejemplos/Frontera-Guardias.json')
+        self.assertEqual(perfiles.totales(ejemplo['ia']),(5,9,19))
+        vista=sim.simular(ejemplo)
+        self.assertIn('Noche ×8',vista['Resumen'])
+        self.assertIn('80 min de noche',vista['Resumen'])
+        self.assertIn('serverNightTimeAcceleration = 2.0;',vista['serverDZ.cfg'])
+        self.assertEqual(json.loads(vista['AIPatrolSettings.json'])['LoadBalancingCategories']['Guardias_6'][0]['MaxPatrols'],1)
+
+    def test_copias_y_rechazos(self):
+        config=dict(sim.INICIO,custom={'Body':'TShirt_Green'},gear=equipo.CUSTOM,rain=False,close=False)
+        nombre=sim.guardar(config)
+        self.assertEqual(sim.recuperar(nombre),config)
+        self.assertIn('120 s',sim.simular(config)['Resumen'])
+        self.assertIn('desactivado',sim.simular(config)['Resumen'])
+        for value in ('0','abc','65','inf','nan'):
+            with self.assertRaises(ValueError): sim.guardar(dict(config,night=value))
+        self.assertEqual(sim.copias(),[nombre])
+        with self.assertRaises(ValueError): sim.recuperar('../rutas.json')
+        (sim.CARPETA/nombre).write_text('{}')
+        with self.assertRaises(ValueError): sim.recuperar(nombre)
+
+    def test_panel_aislado(self):
+        ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
+        rt=tk.Tk()
+        rt.withdraw()
+        self.addCleanup(rt.destroy)
+        sentinel=self.base/'rutas.json'
+        sentinel.write_text('[]')
+        with patch.object(tk,'Tk',return_value=rt), patch.object(rt,'mainloop'), \
+             patch.dict(ui['main'].__globals__,BASE=self.base), \
+             patch('tkinter.messagebox.askyesno',return_value=False) as confirmar, \
+             patch('tkinter.messagebox.showerror') as error, patch.dict(ui['main'].__globals__,read=self.fail):
+            ui['main']()
+            botones={b.cget('text'):b for b in widgets(rt) if b.winfo_class()=='TButton'}
+            self.assertNotIn('Arrancar',botones)
+            for nombre in ('Simular','Guardar ensayo','Valores iniciales','Recuperar ensayo','Pasar a Producción…'):
+                botones[nombre].invoke()
+            confirmar.assert_called_once()
+            error.assert_not_called()
+            self.assertEqual(len(sim.copias()),1)
+            self.assertEqual(sentinel.read_text(),'[]')
+            self.bloqueados[0].assert_not_called()
+            with patch.dict(ui['produccion'].__globals__,detect=lambda:('','')), \
+                 patch.object(rt,'wait_window') as espera, patch.object(rt,'deiconify'):
+                confirmar.return_value=True
+                sentinel.unlink()
+                def volver(win):
+                    opciones={b.cget('text'):b for b in widgets(win) if b.winfo_class()=='TButton'}
+                    self.assertIn('Arrancar',opciones)
+                    self.assertIn('Informes',opciones)
+                    self.assertIn('Nueva partida · borrar y arrancar…',opciones)
+                    self.assertIn('Parar / reiniciar · conservar partida',opciones)
+                    opciones['Volver a Desarrollo'].invoke()
+                espera.side_effect=volver
+                botones['Pasar a Producción…'].invoke()
+                espera.assert_called_once()
+                self.assertFalse(espera.call_args[0][0].winfo_exists())
+            botones['Personalizar equipo…'].invoke()
+            self.assertTrue(any(isinstance(w,tk.Toplevel) for w in widgets(rt)))
+
+
+if __name__=='__main__':
+    unittest.main(verbosity=2)

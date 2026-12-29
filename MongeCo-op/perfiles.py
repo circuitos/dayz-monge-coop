@@ -1,0 +1,238 @@
+"""Formato portable de partida y reparto de patrullas de Expansion."""
+import copy
+import json
+from pathlib import Path
+import equipo
+import jugadores
+
+BASE = Path(__file__).resolve().parent
+BIB = BASE/'Configuraciones'
+LEVELS = {'Exploración':(2,1,1,.20),'Equilibrado':(3,3,2,.32),'Intenso':(4,3,3,.44)}
+LIBRE = 'A medida'
+SNIPER_ROLE='Sniper Patrol'
+SNIPER_LOADOUT='MongeSniperPatrolLoadout'
+FACCIONES = {'Civilian':('Civiles','SurvivorLoadout'), 'Raiders':('Bandidos','BanditLoadout'),
+             'West':('Militares','WestLoadout'), 'East':('Este','EastLoadout'),
+             'Guards':('Guardias','PoliceLoadout'), 'Mercenaries':('Mercenarios','WestLoadout'),
+             SNIPER_ROLE:('Francotirador',SNIPER_LOADOUT)}
+KITS = sorted({v[1] for v in FACCIONES.values()})
+RUTAS = {'ROAMING':'Errante','ROAMING_LOCAL':'Local militar'}
+LIMITES = {'grupos':(1,100),'min':(1,20),'max':(1,20),'prob':(1,100),'precisionMin':(0,100),
+           'precisionMax':(0,100),'desde':(1,20000),'hasta':(2,30000),'retirada':(3,40000),
+           'reaparicion':(1,86400),'espera':(1,86400)}
+ETIQUETAS = ['Patrullas simultáneas','IA mín. por patrulla','IA máx. por patrulla','Probabilidad (%)',
+             'Puntería mín. (0–100)','Puntería máx. (0–100)','Activar desde (m)','Activar hasta (m)',
+             'Retirada (m)','Reaparición (s)','Espera de retirada (s)']
+FORMATO = 'MongeCo-op/1.4'
+
+
+def exigir(ok,msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def fila(fac,grupos=1,precision=32):
+    local = fac in ('West','East')
+    row=dict(faccion=fac,kit=FACCIONES[fac][1],ruta='ROAMING_LOCAL' if local else 'ROAMING',
+                saqueo='DEFAULT' if local else 'ALL',grupos=grupos,min=1,max=2 if fac=='Civilian' else 3,
+                prob=80,precisionMin=8,precisionMax=precision,desde=350,hasta=2000,retirada=3000,
+                reaparicion=900,espera=300)
+    if fac==SNIPER_ROLE:
+        row.update(min=1,max=1,prob=40,precisionMin=15,precisionMax=30,saqueo='DEFAULT')
+    return row
+
+
+def filas(level,ia=None):
+    if level in LEVELS:
+        exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
+        a,b,c,p=LEVELS[level]
+        return [fila(f,g,round(p*100)) for f,g in zip(('Civilian','Raiders','West'),(a,b,c))]
+    exigir(level==LIBRE and isinstance(ia,list) and len(ia)<=100,'Perfil de IA incorrecto (máximo 100 filas).')
+    for i,r in enumerate(ia,1):
+        err='Patrulla '+str(i)+' · '
+        exigir(isinstance(r,dict) and set(r)-{'puntos'}==set(fila('Civilian')),err+'campos incorrectos.')
+        exigir(r['faccion'] in FACCIONES and r['kit'] in KITS and r['ruta'] in RUTAS
+               and r['saqueo'] in ('ALL','DEFAULT'),err+'revisa facción, equipo, ruta y saqueo.')
+        if r['faccion']==SNIPER_ROLE:
+            exigir(r['kit']==SNIPER_LOADOUT and r['ruta']=='ROAMING' and r['min']==r['max']==1,
+                   err+'Sniper Patrol requiere el equipo Scout, origen errante y un tirador por grupo.')
+        else:
+            exigir(r['kit']!=SNIPER_LOADOUT,err+'Equipo reservado a Sniper Patrol.')
+        if 'puntos' in r:
+            pts=r['puntos']
+            exigir(isinstance(pts,list) and 1<=len(pts)<=200,err+'elige entre 1 y 200 orígenes manuales.')
+            exigir(all(isinstance(pt,list) and len(pt)==2 and all(type(v) is int and 0<v<15360 for v in pt) for pt in pts),err+'coordenadas X, Z fuera de Chernarus.')
+            exigir(len({tuple(pt) for pt in pts})==len(pts),err+'hay puntos repetidos.')
+        for (k,(lo,hi)),nombre in zip(LIMITES.items(),ETIQUETAS):
+            exigir(type(r[k]) is int and lo<=r[k]<=hi,err+f'{nombre} debe estar entre {lo} y {hi}.')
+        exigir('puntos' not in r or len(r['puntos'])>=r['grupos'],err+'faltan puntos manuales para el límite de patrullas.')
+        exigir(r['min']<=r['max'] and r['precisionMin']<=r['precisionMax'],err+'mínimo superior al máximo.')
+        exigir(r['desde']<r['hasta']<r['retirada'],err+'ordena las tres distancias de menor a mayor.')
+    exigir(sum(r['faccion']==SNIPER_ROLE for r in ia)<=1,'Usa una sola fila Sniper Patrol y elige el número de grupos.')
+    exigir(sum(r['grupos'] for r in ia if r['ruta']=='ROAMING')<=200,'Máximo de 200 patrullas errantes en el panel.')
+    exigir(sum(len(r.get('puntos',[])) for r in ia)<=2000,'Máximo de 2.000 orígenes por perfil.')
+    return copy.deepcopy(ia)
+
+
+def totales(rows):
+    return len({'West' if r['faccion']==SNIPER_ROLE else r['faccion'] for r in rows}),sum(r['grupos'] for r in rows),sum(r['grupos']*r['max'] for r in rows)
+
+
+def resumen(rows):
+    return '%d facciones · hasta %d patrullas y %d IA'%totales(rows)
+
+
+def validar(datos):
+    d=copy.deepcopy(datos)
+    claves={'level','gear','day','night','rain','close','custom'}
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    jugadores.validar(d.get('jugadores',{}))
+    filas(d['level'],d.get('ia'))
+    exigir(isinstance(d['custom'],dict) and all(isinstance(v,str) for v in d['custom'].values()),'Equipo personalizado incorrecto.')
+    exigir(d['gear'] in list(equipo.SETS)+[equipo.CUSTOM],'Equipo desconocido.')
+    if d['custom'] or d['gear']==equipo.CUSTOM:
+        equipo.preset(d['custom'])
+    for k in ('rain','close'):
+        exigir(type(d[k]) is bool,'Las casillas deben ser booleanas.')
+    for k in ('day','night'):
+        try:
+            n=float(str(d[k]).replace(',','.'))
+        except ValueError:
+            raise ValueError('Usa multiplicadores numéricos.')
+        exigir(.1<=n<=64,'Multiplicadores admitidos de 0,1 a 64.')
+        d[k]=str(n)
+    return d
+
+
+def importar(path):
+    p=Path(path)
+    exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
+    d=json.loads(p.read_text(encoding='utf-8-sig'))
+    if isinstance(d,dict) and 'formato' in d:
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8'),'Versión de perfil no compatible.')
+        d=d['partida']
+    return validar(d)
+
+
+def exportar(path,datos):
+    p=Path(path)
+    exigir(p.suffix.lower()=='.json' and p.name.lower() not in ('rutas.json','ajustes.json','plantilla.json',
+           'aipatrolsettings.json','cfggameplay.json','mongeequipo.json'),'Elige un nombre de perfil independiente.')
+    d=validar(datos)
+    if d['gear']!=equipo.CUSTOM:
+        d['custom']={}
+    version='MongeCo-op/1.5' if any('puntos' in r for r in d.get('ia') or []) else FORMATO
+    if d.get('jugadores'): version='MongeCo-op/1.7'
+    if any(r['faccion']==SNIPER_ROLE for r in d.get('ia') or []) or any(v['gear']==jugadores.CLAUX for v in d.get('jugadores',{}).values()): version='MongeCo-op/1.8'
+    value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
+    exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
+    with p.open('x',encoding='utf8') as f:
+        f.write(value)
+
+
+def diferencias(a,b):
+    def plano(d):
+        d=validar(d)
+        out=dict(Perfil=d['level'],Día=d['day'],Noche=d['night'],Lluvia=d['rain'],
+                 Cercanía=d['close'],Equipo=d['gear'])
+        if d['gear']==equipo.CUSTOM:
+            out.update({equipo.SLOTS[k]:v for k,v in d['custom'].items()})
+        for plaza,kit in d.get('jugadores',{}).items():
+            out['Equipo · '+plaza]=kit['gear']+' '+json.dumps(kit['custom'],sort_keys=True,ensure_ascii=False)
+        for i,r in enumerate(filas(d['level'],d.get('ia')),1):
+            out[f'Grupo {i} · orígenes X/Z']=str(r.get('puntos','Automáticos'))
+            for k,nombre in zip(['faccion','kit','ruta','saqueo']+list(LIMITES),['Facción','Equipo','Ruta','Saqueo']+ETIQUETAS):
+                out[f'Grupo {i} · {nombre}']=r[k]
+        return out
+    x,y=plano(a),plano(b)
+    return '\n'.join(f"{k}    {x.get(k,'—')}  →  {y.get(k,'—')}" for k in dict.fromkeys([*x,*y])
+                     if x.get(k)!=y.get(k)) or 'Sin diferencias de juego.'
+
+
+def patrullas(obj,level,ia=None,vista=False):
+    obj=copy.deepcopy(obj)
+    exigir(obj.get('m_Version')==32,'Se esperaba AIPatrolSettings v32. Revisa la versión de Expansion.')
+    rows=filas(level,ia)
+    pools=obj['Patrols']
+    origenes={
+        'ROAMING':[p for p in pools if p.get('Behaviour')=='ROAMING' and p.get('Waypoints')
+                   and not p.get('ObjectClassName') and p.get('LoadBalancingCategory')=='Survivor'],
+        'ROAMING_LOCAL':[p for p in pools if p.get('Behaviour')=='ROAMING_LOCAL'
+                   and (p.get('ObjectClassName') or '').startswith('Land_Mil_')
+                   and p.get('LoadBalancingCategory')=='MilitaryRoaming']}
+    def tope(n):
+        return [dict(MinPlayers=0,MaxPlayers=255,MaxPatrols=n)]
+    caps={'Global':tope(totales(rows)[1])}
+    result=[]
+    for ruta,origen in origenes.items():
+        subset=[(i,r) for i,r in enumerate(rows,1) if r['ruta']==ruta and r['faccion']!=SNIPER_ROLE]
+        if not subset:
+            continue
+        # Cada origen errante aloja una patrulla. Un tipo de edificio tiene múltiples instancias.
+        cupos=[r['grupos'] if ruta=='ROAMING' else 1 for i,r in subset]
+        if sum(cupos)>len(origen):
+            cupos=[0 if 'puntos' in r else n for n,(i,r) in zip(cupos,subset)]
+        exigir(vista or sum(cupos)<=len(origen),f'{RUTAS[ruta]} · se necesitan {sum(cupos)} orígenes y la plantilla contiene {len(origen)}. Reduce patrullas o filas.')
+        for _ in range(len(origen)-sum(cupos)):
+            idx=min(range(len(subset)),key=lambda j:cupos[j]/subset[j][1]['grupos'])
+            cupos[idx]+=1
+        origen=origen[::2]+origen[1::2]
+        for (i,r),n in zip(subset,cupos):
+            fac=r['faccion']
+            cat=FACCIONES[fac][0]+('_'+str(i) if level==LIBRE else '')
+            caps[cat]=tope(r['grupos'])
+            bases=origen[:n]
+            if 'puntos' in r:
+                exigir(origenes['ROAMING'],'Falta una plantilla base Survivor para orígenes manuales.')
+                modelo=origenes['ROAMING'][0]
+                cadenas=isinstance(modelo['Waypoints'][0],str)
+                bases=[dict(modelo,ObjectClassName='',UseRandomWaypointAsStartPoint=0,MinSpreadRadius=0,
+                            MaxSpreadRadius=0,Waypoints=[f'{x} 0 {z}' if cadenas else [x,0,z]])
+                       for x,z in r['puntos']]
+            for num,base in enumerate(bases,1):
+                p=copy.deepcopy(base)
+                p.update(Name=cat+'_'+str(num),Faction=fac,Loadout=r['kit'],Behaviour=ruta,
+                         LoadBalancingCategory=cat,NumberOfAI=r['min'],NumberOfAIMax=r['max'],
+                         AccuracyMin=r['precisionMin']/100,AccuracyMax=r['precisionMax']/100,
+                         Chance=r['prob']/100,MinDistRadius=r['desde'],MaxDistRadius=r['hasta'],
+                         DespawnRadius=r['retirada'],RespawnTime=r['reaparicion'],DespawnTime=r['espera'],
+                         Persist=0,CanBeTriggeredByAI=0,UnlimitedReload=0,LootingBehaviour=r['saqueo'])
+                result.append(p)
+            origen=origen[n:]
+    snipers=[(i,r) for i,r in enumerate(rows,1) if r['faccion']==SNIPER_ROLE]
+    if snipers:
+        _,r=snipers[0]
+        exigir(origenes['ROAMING'],'Falta una plantilla Survivor para los tiradores.')
+        points=[]
+        if 'puntos' in r:
+            points=[(x,0,z) for x,z in r['puntos']]
+        else:
+            for base in origenes['ROAMING']:
+                for point in base['Waypoints']:
+                    if isinstance(point,str):
+                        point=point.strip('<> ').replace(',',' ').split()
+                    exigir(len(point)==3,'Coordenada de francotirador incompleta.')
+                    value=tuple(map(float,point))
+                    if value not in points: points.append(value)
+        exigir(points,'No hay posiciones disponibles para Sniper Patrol.')
+        cadenas=isinstance(origenes['ROAMING'][0]['Waypoints'][0],str)
+        cat=SNIPER_ROLE
+        caps[cat]=tope(r['grupos'])
+        for num in range(1,r['grupos']+1):
+            candidatos=points[num-1::r['grupos']] if 'puntos' in r else points
+            if vista and not candidatos: candidatos=points
+            p=copy.deepcopy(origenes['ROAMING'][0])
+            p.update(Name=SNIPER_ROLE+'_'+str(num),Faction='West',Loadout=r['kit'],Behaviour='HALT',
+                     LoadBalancingCategory=cat,NumberOfAI=1,NumberOfAIMax=1,
+                     Speed='STATIC',UnderThreatSpeed='SPRINT',AccuracyMin=r['precisionMin']/100,
+                     AccuracyMax=r['precisionMax']/100,DefaultStance='PRONE',
+                     SniperProneDistanceThreshold=150,Chance=r['prob']/100,
+                     MinDistRadius=r['desde'],MaxDistRadius=r['hasta'],DespawnRadius=r['retirada'],
+                     RespawnTime=r['reaparicion'],DespawnTime=r['espera'],Persist=0,
+                     CanBeTriggeredByAI=0,UnlimitedReload=0,LootingBehaviour=r['saqueo'],
+                     ObjectClassName='',UseRandomWaypointAsStartPoint=1,
+                     MinSpreadRadius=0,MaxSpreadRadius=0,
+                     Waypoints=[' '.join(map(str,pt)) if cadenas else list(pt) for pt in candidatos])
+            result.append(p)
+    obj.update(Enabled=int(bool(rows)),Patrols=result,LoadBalancingCategories=caps)
+    return obj

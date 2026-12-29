@@ -1,0 +1,18 @@
+{
+  "formato": "MongeCo-op/1.7",
+  "partida": {
+    "level": "Equilibrado",
+    "day": "4.0",
+    "night": "2.0",
+    "gear": "Vanilla",
+    "close": true,
+    "rain": true,
+    "custom": {},
+    "jugadores": {
+      "Invitado 1": {
+        "gear": "Alex Lobo Solitario · VSD",
+        "custom": {}
+      }
+    }
+  }
+}
