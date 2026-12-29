@@ -1,18 +1,45 @@
-# MongeCo-op 1.8
+# MongeCo-op 1.9
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las cuatro pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las veintinueve pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las treinta y tres pruebas locales han pasado. Sigue pendiente la validación real en el anfitrión.
+Las cuatro pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las treinta y seis pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las cuarenta pruebas locales han pasado. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
 
-## Operaciones de la versión 1.8
+## Chernarus Vivo · versión 1.9
+
+Para cambiar solo la IA, usa el desplegable **Patrullas → Chernarus Vivo**. En Producción pulsa antes **Comprobar** y exporta el perfil instalado. El selector mantiene el equipo por jugador, el clima y el reloj. Importar el JSON de ejemplo sustituye el borrador completo, incluidos los equipos. Es posible aplicar las patrullas sin borrar la partida.
+
+| Rol | Grupos | IA por grupo | Puntería | Amenaza | Ruido |
+|---|---:|---:|---:|---:|---:|
+| Civil | 3 | 1–2 | 5–15 | 200 m | 150 m |
+| Bandido solitario | 3 | 1 | 12–30 | 400 m | 300 m |
+| Banda organizada | 2 | 2–3 | 12–30 | 400 m | 300 m |
+| Militar | 2 | 2–3 | 22–40 | 550 m | 400 m |
+| Guardia | 2 | 1–2 | 18–35 | 400 m | 300 m |
+| Francotirador | 2 | 1 | 25–45 | 700 m | 300 m |
+
+Los límites son 14 patrullas y 27 IA de cuatro facciones. Civiles y bandidos se mueven por el mapa. Los militares se activan en instalaciones. Guardias y tiradores usan puestos de prueba en el interior. Los tiradores tienen dos listas independientes de posiciones hacia Tisy y el aeródromo del noroeste. Verifica los puestos en el juego. La probabilidad y la distancia de activación limitan los encuentros.
+
+### Personalizar una fila
+
+1. Abre **Facciones y patrullas**. Elige la fila y pulsa **Comportamiento y dificultad**. Hay nueve plantillas, incluidas Superviviente, Mercenario y Escolta. El rol ajusta la conducta. La facción determina las relaciones. Escolta usa formación cerrada y no asigna automáticamente un jugador al grupo.
+2. Elige un rol. **Cargar valores del rol** repone sus valores. Prudente, Normal y Veterano escalan los dos límites de puntería por 0,75, 1 y 1,2. Puedes editarlos directamente. La escala de 1 a 100 no es una tasa de aciertos.
+3. Ajusta investigación de ruido, amenaza, flanqueo, formación, dispersión, movimiento, respuesta, postura, orientación, daño y saqueo. El valor 1 de daño conserva el multiplicador normal y 0 en resistencia a impactos en la cabeza evita protección adicional. El umbral para tumbarse depende también de las circunstancias y la óptica.
+4. Pulsa **Aceptar valores → Actualizar fila → Aceptar lista**. Para otra fila usa Añadir fila. El panel cambia a A medida. Revisa las diferencias, simula y exporta. Los perfiles con controles avanzados requieren 1.9.
+5. En **Mapa** revisa los radios de amenaza y de ruido sobre los orígenes. Son distancias máximas orientativas. La línea de visión, los obstáculos, la luz, el volumen y la posición real de los NPC afectan al encuentro.
+
+Para crear tiradores, selecciona Sniper Patrol y elige West, East o Raiders en el cuadro avanzado. Se admite una fila por bando. Todos usan el conjunto Scout. Dentro de cada fila los puestos manuales se reparten entre grupos. Evita repetir puntos entre bandos.
+
+**Visión nocturna** afecta globalmente a Expansion. Deja la casilla desmarcada para conservar la instalación original. Si activas la personalización, el panel guarda los mínimos anteriores de iluminación 0 y 1. Al desmarcar y aplicar se restauran. No se cambia el modo de iluminación. El flanqueo fuera de combate se hereda de Expansion salvo activación expresa por patrulla. El perfil de referencia del anfitrión lo tiene desactivado.
+
+## Operaciones de partida
 
 - **Aplicar y arrancar** valida los cambios, solicita confirmación, crea una copia, guarda el perfil e inicia el proceso. Al cancelar, el servidor sigue parado.
 - **Nueva partida · borrar y arrancar** exige el servidor parado y escribir BORRAR. Guarda una sola copia previa, aplica los ajustes, verifica la copia de storage_1, aparta el mundo y arranca. Si falla la creación del proceso, intenta devolver el almacenamiento original. La configuración aplicada puede quedar activa. Si el proceso llega a iniciarse y falla después, revisa el RPT y usa Restaurar con la copia fechada antes de volver a jugar. Nunca se activa al actualizar el panel.
-- **Sniper Patrol** se añade desde Facciones y patrullas. Usa una fila con tantos grupos como tiradores. El panel fija automáticamente equipo, ruta y tamaño. Los tiradores pertenecen a West, esperan en posición y pueden moverse al detectar amenazas. Con orígenes automáticos pueden coincidir. Con puntos manuales el mapa reparte los puestos en listas separadas por grupo. Comprueba sobre el terreno visibilidad, pendiente y cobertura.
+- **Sniper Patrol** se añade desde Facciones y patrullas. Usa una fila por bando con tantos grupos como tiradores. El panel fija automáticamente equipo, ruta y tamaño. Los tiradores pertenecen por defecto a West, esperan en posición y pueden moverse al detectar amenazas. Con orígenes automáticos pueden coincidir. Con puntos manuales el mapa reparte los puestos en listas separadas por grupo. Comprueba sobre el terreno visibilidad, pendiente y cobertura.
 - **Black Ops Claux** se elige en Por jugador. Incluye MP5-K con silenciador, M70 con mira de caza, munición, portaplacas, ropa negra, mochila, GPS, telémetro, brújula, herramientas, comida y medicinas. Se usan pantalones cargo, botas de combate y mochila de asalto negros. El cuchillo se guarda en los bolsillos del chaleco si hay espacio. El telémetro lleva su propia pila. Comprueba el cargador interno de la M70, la recámara y los accesorios al nacer.
 - **Diagnóstico** muestra las versiones declaradas en mod.cpp, recuento de PBO y esquemas JSON. Los informes distinguen la memoria del RPT de la RAM observada por el panel. Las señales de lectura de configuración y los posibles errores no certifican que la misión esté lista.
 
@@ -20,7 +47,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.8](entregas/MongeCo-op-1.8-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.9](entregas/MongeCo-op-1.9-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -46,7 +73,7 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.8 ES](entregas/MongeCo-op-1.8-ES.zip)
+**Paquete actual** · [MongeCo-op 1.9 ES](entregas/MongeCo-op-1.9-ES.zip)
 
 ### Preparar una entrega
 
@@ -54,7 +81,7 @@ Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP 
 2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
 
 ```powershell
-$version = '1.8.1'
+$version = '1.9.1'
 $zip = "entregas/MongeCo-op-$version-ES.zip"
 if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
 git archive --format=zip --output=$zip HEAD -- MongeCo-op/
