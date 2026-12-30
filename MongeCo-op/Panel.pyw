@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.10   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.10.1   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -350,7 +350,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.10   /   Desarrollo')
+    root.title('MongeCo-op 1.10.1   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

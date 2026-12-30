@@ -1,3 +1,7 @@
+# MongeCo-op 1.10.1 · Duo-NWAF
+
+Se añade un perfil de formato 1.10 independiente del Duo clásico. Combina Chernarus Activo, los dos conjuntos originales y un sorteo conjunto entre cinco aproximaciones al aeródromo y localidades próximas. No cambia la lógica de la misión. La prueba de integración verifica el perfil exportado, la simulación, la aplicación en instalación ficticia con cuentas de prueba, el sorteo único y los equipos en init.c. Siguen pendientes las pruebas de terreno, inventario y servidor de la 1.10.
+
 # MongeCo-op 1.10 · Inicio conjunto y frecuencia de encuentros
 
 ## Qué permite afirmar la evidencia

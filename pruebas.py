@@ -412,6 +412,37 @@ class Pruebas(unittest.TestCase):
         self.assertFalse(any(pt in q['Waypoints'] for pt in p['Waypoints']))
         self.assertIn('Sniper Patrol',simulador.simular(a.settings())['Resumen'])
 
+    def test_duo_nwaf(self):
+        import jugadores as j,perfiles as pf,simulador as sim,inicio
+        a=self.a
+        path=pf.BASE/'Ejemplos/Duo-NWAF.json'
+        d=pf.importar(path)
+        self.assertEqual(m.read(path)['formato'],'MongeCo-op/1.10')
+        self.assertEqual(d['level'],pf.ACTIVO)
+        self.assertEqual(d['jugadores']['Anfitrión']['gear'],j.CLAUX)
+        self.assertEqual(d['jugadores']['Invitado 1']['gear'],j.VSD)
+        self.assertEqual(d['inicio'],dict(inicio.defecto(),modo=inicio.MODOS[3],
+            lugares=['NWAF','Grishino','Lopatino','Novaya','Cruce de Kabanino']))
+        self.assertIn('14 patrullas y 27 IA',sim.simular(d)['Resumen'])
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        folder=a.profile/'ExpansionMod/Loadouts'
+        m.dump(folder/'PoliceLoadout.json',dict(simulado=True))
+        m.dump(folder/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
+        ids={k:str(76561197960265729+i) for i,k in enumerate(j.PLAZAS[:2])}
+        a.apply(**d,cuentas=ids)
+        code=(a.m/'init.c').read_text('utf8')
+        self.assertEqual(code.count('zonas.GetRandomElement()'),1)
+        for x,z in inicio.centros(d['inicio']):
+            self.assertIn(f'"{x} 0 {z}"',code)
+        for arma in ('MP5K','Winchester70','SVD'):
+            self.assertIn(arma,code)
+        self.assertFalse((a.profile/inicio.MARCA).exists())
+        perfil=a.s/'exportado.json'
+        pf.exportar(perfil,a.settings())
+        self.assertEqual(pf.importar(perfil),d)
+        for uid in ids.values(): self.assertNotIn(uid,perfil.read_text('utf8'))
+
     def test_duo(self):
         import jugadores as j,perfiles as pf,simulador
         a=self.a
