@@ -2,6 +2,8 @@
 import tempfile
 import equipo
 import inicio as nacimientos
+import mapas
+from jugadores import VERSION
 import os, json, shutil, subprocess, re, secrets, copy
 from pathlib import Path
 from datetime import datetime
@@ -63,10 +65,10 @@ def ajustar_mundo(data,close,rain):
         data[wx]=xml(root)
     return data
 
-MANANA='2011/09/20/09/00'
+MANANA=mapas.terreno().manana
 
 
-def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=False,diurno=True):
+def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=False,diurno=True,manana=MANANA):
     player=obj['PlayerData']
     file='MongeEquipo.json'
     check(not player.get('spawnGearPresetFiles') or player['spawnGearPresetFiles']==[file],
@@ -79,7 +81,7 @@ def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=Fal
         cfg,n=re.subn(pattern,name+' = '+str(v)+';',cfg)
         check(n==1,'Revisa el ajuste único de '+name)
     check(type(diurno) is bool,'Revisa el reloj inicial.')
-    hora=MANANA if diurno else 'SystemTime'
+    hora=manana if diurno else 'SystemTime'
     for name,value in [('serverTime','"'+hora+'"'),('serverTimePersistent',str(int(not diurno)))]:
         patron=r'(?mi)^[ \t]*'+name+r'[ \t]*=[ \t]*[^;\r\n]+;'
         cfg,n=re.subn(patron,name+' = '+value+';',cfg)
@@ -127,18 +129,19 @@ def sniper_loadout(west):
     return result
 
 class Server:
-    def __init__(self,server,mods):
+    def __init__(self,server,mods,mapa=None):
+        self.terreno=t=mapas.terreno(mapa)
         check(server and mods,'Selecciona las carpetas del servidor y Workshop.')
         self.s=Path(server).resolve()
         self.mods=[Path(mods).resolve()/i for i in MODS]
-        self.src=self.s/'mpmissions/dayzOffline.chernarusplus'
-        self.m=self.s/'mpmissions/MongeCo-op.chernarusplus'
-        self.d=self.s/'MongeCo-op'
+        self.src=self.s/('mpmissions/dayzOffline.'+t.mision)
+        self.m=self.s/('mpmissions/MongeCo-op.'+t.mision)
+        self.d=self.s/t.carpeta
         self.cfg=self.d/'serverDZ.cfg'
         self.profile=self.d/'Perfil'
         self.ai=self.m/'expansion/settings/AIPatrolSettings.json'
         self.original=self.d/'plantilla.json'
-        self.copies=self.s/'MongeCo-op-Copias'
+        self.copies=self.s/(t.carpeta+'-Copias')
     def versiones(self):
         versiones={}
         for p in self.mods:
@@ -166,7 +169,7 @@ class Server:
         return '\n'.join(filas)
 
     def validate(self):
-        check((self.s/EXE).is_file() and (self.src/'init.c').is_file(),'Selecciona DayZServer con la misión oficial de Chernarus.')
+        check((self.s/EXE).is_file() and (self.src/'init.c').is_file(),'Selecciona DayZServer con la misión oficial de '+self.terreno.nombre+' ('+self.src.name+').')
         keys={}
         for p in self.mods:
             check(';' not in str(p) and any((p/'addons').glob('*.pbo')),'Falta '+MODS[p.name]+' en '+str(p))
@@ -181,11 +184,11 @@ class Server:
             check(not dest.exists() or dest.read_bytes()==data,'Clave ya existente distinta. Revisa antes de cambiarla: '+name)
         return keys
     def owned(self):
-        check((self.d/'MongeCo-op.id').is_file() and self.m.is_dir() and self.cfg.is_file(),'Primero prepara la misión MongeCo-op.')
+        check((self.d/'MongeCo-op.id').is_file() and self.m.is_dir() and self.cfg.is_file(),'Primero prepara la misión de '+self.terreno.nombre+'.')
     def prepare(self,pw,close,rain,diurno=True):
         stopped()
         keys=self.validate()
-        check(not self.m.exists() and not self.d.exists(),'MongeCo-op ya existe. Para modificarlo usa Aplicar.')
+        check(not self.m.exists() and not self.d.exists(),'MongeCo-op ya existe en '+self.terreno.nombre+'. Para modificarlo usa Aplicar.')
         check(re.fullmatch('[a-zA-Z0-9_-]{12,48}',pw),'Usa de 12 a 48 letras sin tildes, números, guion o guion bajo.')
         data=world(self.src,False,False)
         check(not any((self.src/x).exists() for x in ('expansion','ExpansionMod')),'Usa una misión base limpia, sin configuraciones previas de Expansion.')
@@ -198,7 +201,7 @@ class Server:
             (d/'Perfil').mkdir(parents=True)
             shutil.copytree(self.src,mission,ignore=shutil.ignore_patterns('storage*','*.log','*.RPT','*.ADM','*.bak'))
             for name,val in data.items(): write(mission/name,val)
-            write(d/self.cfg.name,'''hostname = "MongeCo-op";
+            write(d/self.cfg.name,'''hostname = "%s";
 password = "%s";
 passwordAdmin = "%s";
 maxPlayers = 5;
@@ -215,12 +218,20 @@ logAverageFps = 30;
 logMemory = 30;
 class Missions {
     class DayZ {
-        template = "MongeCo-op.chernarusplus";
+        template = "%s";
     };
 };
-'''%(pw,secrets.token_hex(12),MANANA if diurno else "SystemTime",int(not diurno)))
+'''%(self.terreno.carpeta,pw,secrets.token_hex(12),self.terreno.manana if diurno else "SystemTime",int(not diurno),self.m.name))
             ajustes=dict(level='Equilibrado',close=close,rain=rain,day=4,night=2,gear=equipo.VANILLA,custom={})
             if not diurno: ajustes['diurno']=False
+            if self.terreno.nombre!=mapas.CHERNARUS:
+                from perfiles import DENSA
+                ajustes.update(mapa=self.terreno.nombre,level=DENSA)
+            # Las cuentas ya introducidas en el otro mapa se reutilizan sin salir del anfitrión.
+            for otro in mapas.MAPAS.values():
+                cuentas=self.s/otro.carpeta/'identidades.json'
+                if cuentas.is_file() and not (d/'identidades.json').exists():
+                    shutil.copyfile(cuentas,d/'identidades.json')
             dump(d/'ajustes.json',ajustes)
             write(d/'MongeCo-op.id','1')
             stopped()
@@ -295,12 +306,14 @@ class Missions {
     def mision_pendiente(self):
         control=self.d/'equipo-mision.json'
         datos=self.settings()
-        necesita=datos.get('inicio') or (datos.get('botin',True) and read(self.ai).get('Patrols'))
-        return bool(necesita and (not control.exists() or 'botin' not in read(control)))
+        patrullas=read(self.ai).get('Patrols')
+        necesita=datos.get('inicio') or patrullas
+        return bool(necesita and (not control.exists() or 'botin' not in read(control)
+                    or (patrullas and read(control).get('version')!=VERSION)))
 
     def reloj_coincide(self,diurno):
         cfg=self.cfg.read_text('utf-8-sig')
-        hora=MANANA if diurno else 'SystemTime'
+        hora=self.terreno.manana if diurno else 'SystemTime'
         return (re.findall(r'(?mi)^\s*serverTime\s*=\s*"([^"]+)"\s*;',cfg)==[hora]
                 and re.findall(r'(?mi)^\s*serverTimePersistent\s*=\s*([01])\s*;',cfg)==[str(int(not diurno))])
 
@@ -350,18 +363,19 @@ class Missions {
         game=self.m/'cfggameplay.json'
         obj=read(game)
         files=ajustar_partida(cfg,obj,day,night,gear,custom,
-                              (self.m/'MongeEquipo.json').exists(),self.original.exists(),diurno)
+                              (self.m/'MongeEquipo.json').exists(),self.original.exists(),diurno,self.terreno.manana)
         return {self.cfg if k=='serverDZ.cfg' else self.m/k:v for k,v in files.items()}
 
     def cuentas(self):
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True,iman=True,mapa=None):
         stopped()
         self.validate()
         self.owned()
         check(self.ai.exists(),'Falta la plantilla. Arranca una vez, espera al inicio de la misión y cierra el servidor.')
+        check(mapas.terreno(mapa) is self.terreno,'El perfil pertenece a otro mapa. Selecciona '+(mapa or mapas.CHERNARUS)+' antes de aplicar.')
         data=world(self.src,close,rain)
         current=read(self.ai)
         template=read(self.original) if self.original.exists() else current
@@ -370,6 +384,8 @@ class Missions {
         if ia is not None: settings['ia']=ia
         import jugadores as individual
         if botin is not True: settings['botin']=botin
+        if iman is not True: settings['iman']=iman
+        if mapa is not None: settings['mapa']=mapa
         if diurno is not True: settings['diurno']=diurno
         if inicio is not None: settings['inicio']=inicio
         if vision is not None: settings['vision']=vision
@@ -377,7 +393,7 @@ class Missions {
         settings=validar(settings)
         if cuentas is None: cuentas=self.cuentas()
         individual.validar(jugadores or {},cuentas)
-        result=patrols(template,level,ia,botin=botin)
+        result=patrols(template,level,ia,botin=botin,mapa=mapa)
         sniper_path=self.profile/'ExpansionMod/Loadouts'/(SNIPER_LOADOUT+'.json')
         sniper_data=None
         for kit in sorted({p['Loadout'] for p in result['Patrols']}):
@@ -399,7 +415,7 @@ class Missions {
             updates[sniper_path]=sniper_data
         import conducta
         updates.update(conducta.cambios_noche(self,vision))
-        updates.update(individual.cambios(self,jugadores or {},cuentas,settings,botin and bool(result['Patrols'])))
+        updates.update(individual.cambios(self,jugadores or {},cuentas,settings,botin and bool(result['Patrols']),bool(result['Patrols'])))
         if cuentas or (self.d/'identidades.json').exists():
             updates[self.d/'identidades.json']=cuentas
         if not self.original.exists(): updates[self.original]=template
@@ -409,7 +425,7 @@ class Missions {
         marca=self.profile/nacimientos.MARCA
         punto=self.profile/nacimientos.ORIGEN
         if inicio and 'anterior' in inicio and (self.m/'storage_1').is_dir() and not marca.exists() and not punto.exists():
-            x,z=nacimientos.CATALOGO[inicio['anterior']]['centro']
+            x,z=self.terreno.catalogo[inicio['anterior']]['centro']
             updates[punto]=dict(X=x,Z=z,Anterior=True,Pendiente=True,Miembros=[])
         if not inicio and marca.is_file():
             updates[marca]=None
@@ -438,6 +454,6 @@ class Missions {
         cfg=self.cfg.resolve(strict=True)
         with cfg.open('rb') as f:
             check(f.read(1),'serverDZ.cfg está vacío. Revisa la copia antes de arrancar.')
-        args=[str(self.s/EXE), '-config='+str(cfg), '-profiles=MongeCo-op/Perfil',
+        args=[str(self.s/EXE), '-config='+str(cfg), '-profiles='+self.d.name+'/Perfil',
               '-port=2302', '-doLogs', '-adminLog', '-mod='+';'.join(map(str,self.mods))]
         return subprocess.Popen(args,cwd=self.s)

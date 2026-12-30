@@ -1,9 +1,11 @@
-ChernarusPlus · Cartografía de referencia para DayZ
+ChernarusPlus y Livonia · Cartografía de referencia para DayZ
 © 2019 BOHEMIA INTERACTIVE a.s. DAYZ®, ENFUSION® and BOHEMIA INTERACTIVE® are registered trademarks of BOHEMIA INTERACTIVE a.s. All rights reserved.
 Fuente: https://github.com/BohemiaInteractive/DayZ-Central-Economy/tree/814d1ab
 Chernarus.png: archivo original CETool/ChernarusPlus/map.png, sin cambios. Escala según chernarusplus.xml.
 referencia.json: selección y agrupación aproximada de coordenadas de cfgplayerspawnpoints.xml y mapgrouppos.xml de la misión oficial por MongeCo-op. Las posiciones se redondean al metro.
-inicios.json y los tres refuerzos costeros y los 28 orígenes de Perímetro de Guerra de perfiles.py derivan de mapgrouppos.xml y cfgeventspawns.xml de ChernarusPlus, contrastados también en https://github.com/BohemiaInteractive/DayZ-Central-Economy/tree/7d5a029 . Selección, nombres y redondeo al metro de MongeCo-op.
+inicios.json y los tres refuerzos costeros y los 34 orígenes de Perímetro de Guerra de perfiles.py derivan de mapgrouppos.xml y cfgeventspawns.xml de ChernarusPlus, contrastados también en https://github.com/BohemiaInteractive/DayZ-Central-Economy/tree/7d5a029 . Selección, nombres y redondeo al metro de MongeCo-op.
+Livonia.png: adaptación de CETool/Enoch/map.png en https://github.com/BohemiaInteractive/DayZ-Central-Economy/tree/7d5a029 . Reducida a 2048 × 2048, aclarada y convertida a paleta por MongeCo-op.
+livonia.json y los orígenes de Perímetro de Swarog de perfiles.py derivan de mapgrouppos.xml, cfgeventspawns.xml y cfgEffectArea.json de dayzOffline.enoch en la misma revisión. Selección, nombres orientativos y redondeo al metro de MongeCo-op.
 Estos recursos se distribuyen bajo Arma and Dayz Public License Share Alike (ADPL-SA). Solo para Arma y DayZ, uso no comercial, con atribución y adaptaciones bajo la misma licencia. Sin afiliación ni respaldo oficial.
 https://www.bohemia.net/community/licenses/arma-and-dayz-public-license-share-alike-adpl-sa
 

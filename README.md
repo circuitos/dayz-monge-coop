@@ -1,22 +1,43 @@
-# MongeCo-op 1.12
+# MongeCo-op 1.13
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 47 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las diez pruebas gráficas. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
+Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 50 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
 
+## Presión constante y Livonia · 1.13
+
+[ZIP completo](entregas/MongeCo-op-1.13-ES.zip) · [Dúo en Livonia](MongeCo-op/Ejemplos/Duo-Livonia.json) · [Prompt de Luna](MongeCo-op/Prompt-ChatGPT.txt)
+
+**Partida existente**. Con el servidor parado usa Comprobar, exporta el perfil y pulsa Aplicar con copia. El script nuevo no se instala hasta aplicar. No borres la partida.
+
+- **El aeródromo se rellena**. Expansion bloqueaba el origen de una patrulla eliminada mientras quedaran sus cadáveres y hubiera jugadores a menos de 1800 m. El script suelta esas bajas y el origen vuelve a estar disponible a los 30 s en los perímetros y a los 45 s en el resto. Los tiradores tardan más. Los cuerpos se quedan en el suelo hasta 20 min. El perímetro tiene seis orígenes más, próximos a la pista.
+- **Zonas imán de combate**. Las patrullas errantes ociosas se encaminan a zonas militares, tres en ruta como máximo. Los disparos atraen a grupos armados desde 800 m en los perímetros. La IA no tiene necesidades propias. La [auditoría](MongeCo-op/AUDITORIA.md) explica hasta dónde llega la simulación de escasez.
+- **Flanqueo activo** en todas las patrullas móviles.
+- **Botín IA 25–32 %**, la mitad que antes. La reserva de munición por arma no se reduce.
+- **Brújula sin pilas** en Alex Lobo Solitario VSD y DMR.
+
+| Livonia | Tope de grupos | Tope de IA |
+|---|---:|---:|
+| Livonia Densa · todo el mapa | 22 | 46 |
+| Perímetro de Swarog · radio de 2,5 km | 22 | 47 |
+
+Elige **Mapa → Livonia**. Necesita `mpmissions/dayzOffline.enoch` y se prepara una vez como partida nueva. Tiene mundo, perfil, copias e informes propios. Chernarus se conserva y puedes alternar con el servidor parado. El aeródromo de Lukow tiene gas permanente en los datos oficiales, por lo que el punto caliente está entre Swarog y Nadbór. Los pasos están en [la guía](MongeCo-op/LEEME.html) y en L del [protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt).
+
+Los perfiles **A medida** guardados conservan sus tiempos y su flanqueo hasta que los edites.
+
 ## Botín y regreso al origen · 1.12
 
-[ZIP completo](entregas/MongeCo-op-1.12-ES.zip) · [Dúo con recuperación NWAF](MongeCo-op/Ejemplos/Duo-Regreso-NWAF.json) · [Prompt de Luna](MongeCo-op/Prompt-ChatGPT.txt)
+[ZIP 1.12](entregas/MongeCo-op-1.12-ES.zip) · [Dúo con recuperación NWAF](MongeCo-op/Ejemplos/Duo-Regreso-NWAF.json) · [Prompt de Luna](MongeCo-op/Prompt-ChatGPT.txt)
 
 **Partida existente de la 1.11**. La misión anterior aplicaba el equipo en cada vida y guardaba el puesto solo en memoria. Tras la parada acordada, usa Comprobar, exporta el perfil y abre Aparición humana. En modo conjunto marca volver al origen y elige NWAF en «Partida existente sin origen guardado». Revisa y aplica con copia. El primer regreso seguro cerca del aeródromo fija el punto para todos los nuevos personajes. No recupera la coordenada histórica ni mueve personajes vivos. No pulses Nueva partida.
 
 En mundos nuevos el primer puesto válido se guarda para los miembros admitidos del grupo. Al morir se intenta ese punto, después alternativas hasta 150 m y, si fallan los controles de seguridad, el nacimiento nativo. Conserva en privado MongeOrigen112.json junto con la partida.
 
-**Botín IA ≥ 50 %** está activo por defecto al aplicar. Intenta añadir reservas de las armas, agua, comida y útiles aleatorios a cada IA de patrulla hasta ocupar un 50–65 % de las casillas útiles. El espacio, el consumo y los daños influyen en lo que encontrarás. Tras parar revisa Informes → BOTÍN Y REGRESO y sigue K en el protocolo de Luna.
+**Botín IA** está activo por defecto al aplicar. Intenta añadir reservas de las armas, agua o comida y útiles aleatorios a cada IA de patrulla. La 1.12 buscaba ocupar un 50–65 % de las casillas útiles y la 1.13 un 25–32 %. El espacio, el consumo y los daños influyen en lo que encontrarás. Tras parar revisa Informes → BOTÍN Y REGRESO y sigue K en el protocolo de Luna.
 
 ## Perímetro de Guerra · 1.11
 
@@ -27,7 +48,7 @@ En mundos nuevos el primer puesto válido se guarda para los miembros admitidos 
 | Perímetro de Guerra · 28 | 15 | 28 |
 | Perímetro de Guerra | 20 | 40 |
 
-Ambos perfiles sitúan 28 orígenes en un radio de 2,5 km del NWAF. Hay civiles, bandidos, militares West y East, guardias, mercenarios y tiradores West. El mapa abre centrado en el sector y muestra cuántos orígenes quedan en rango al pasar el cursor. Las patrullas pueden salir al desplazarse o combatir. Lejos del sector habrá poca actividad.
+Ambos perfiles sitúan 34 orígenes, 28 antes de la 1.13, en un radio de 2,5 km del NWAF. Hay civiles, bandidos, militares West y East, guardias, mercenarios y tiradores West. El mapa abre centrado en el sector y muestra cuántos orígenes quedan en rango al pasar el cursor. Las patrullas pueden salir al desplazarse o combatir. Lejos del sector habrá poca actividad.
 
 Para probarlo con la partida actual, pulsa **Comprobar**, exporta lo instalado y cambia solo **Patrullas**. Empieza por 28 y compara con 40 en la misma ruta. Verifica los equipos, la casilla del reloj y la copia antes de aplicar. El informe separa retiradas con efectivos, limpiezas con cero y grupos eliminados. Consulta los tramos de diez minutos y la hora del último contador.
 
@@ -78,7 +99,7 @@ Los límites son 14 patrullas y 27 IA de cuatro facciones. Civiles y bandidos se
 
 Para crear tiradores, selecciona Sniper Patrol y elige West, East o Raiders en el cuadro avanzado. Se admite una fila por bando. Todos usan el conjunto Scout. Dentro de cada fila los puestos manuales se reparten entre grupos. Evita repetir puntos entre bandos.
 
-**Visión nocturna** afecta globalmente a Expansion. Deja la casilla desmarcada para conservar la instalación original. Si activas la personalización, el panel guarda los mínimos anteriores de iluminación 0 y 1. Al desmarcar y aplicar se restauran. No se cambia el modo de iluminación. El flanqueo fuera de combate se hereda de Expansion salvo activación expresa por patrulla. El perfil de referencia del anfitrión lo tiene desactivado.
+**Visión nocturna** afecta globalmente a Expansion. Deja la casilla desmarcada para conservar la instalación original. Si activas la personalización, el panel guarda los mínimos anteriores de iluminación 0 y 1. Al desmarcar y aplicar se restauran. No se cambia el modo de iluminación. Desde la 1.13 el flanqueo fuera de combate está activo en las patrullas móviles. Se puede cambiar por fila.
 
 ## Operaciones de partida
 
@@ -92,7 +113,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.12](entregas/MongeCo-op-1.12-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.13](entregas/MongeCo-op-1.13-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -102,7 +123,7 @@ En Desarrollo pulsa **Por jugador…** y configura hasta cinco plazas. El ejempl
 
 En Producción, con el servidor parado, pulsa **Comprobar** antes de editar. En **Por jugador…** elige la plaza de cada uno, escribe su SteamID64 decimal de 17 cifras y selecciona su equipo. Las plazas son etiquetas fijas, independientes del orden de entrada. Las cuentas se asignan manualmente. Elige **Aceptar asignaciones** y **3 Aplicar**. Revisa las diferencias, acepta la copia y arranca. Las vidas existentes conservan el inventario. No hace falta borrar la partida.
 
-Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común y desactivar el inicio conjunto y el botín IA se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
+Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común, desactivar el inicio conjunto y elegir Sin patrullas se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
 
 ## Informes y partidas nuevas
 

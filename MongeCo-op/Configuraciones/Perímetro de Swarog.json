@@ -1,0 +1,13 @@
+{
+  "formato": "MongeCo-op/1.13",
+  "partida": {
+    "level": "Perímetro de Swarog",
+    "day": "4.0",
+    "night": "2.0",
+    "gear": "Vanilla",
+    "close": true,
+    "rain": true,
+    "custom": {},
+    "mapa": "Livonia"
+  }
+}

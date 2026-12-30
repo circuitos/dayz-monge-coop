@@ -22,7 +22,7 @@ class MongePunto
 
     bool MongeLibre(vector p, bool regreso = false)
     {
-        if (p[0] < 5 || p[2] < 5 || p[0] > 15355 || p[2] > 15355)
+        if (p[0] < 5 || p[2] < 5 || p[0] > @BORDE@ || p[2] > @BORDE@)
             return false;
         if (GetGame().SurfaceIsSea(p[0], p[2]) || GetGame().SurfaceIsPond(p[0], p[2]) || GetGame().GetWaterDepth(p) > 0)
             return false;
@@ -86,7 +86,7 @@ class MongePunto
             float angulo = Math.RandomFloat(0, 6.283185);
             float x = m_MongeOrigen.X + paso * Math.Cos(angulo);
             float z = m_MongeOrigen.Z + paso * Math.Sin(angulo);
-            if (x < 5 || z < 5 || x > 15355 || z > 15355)
+            if (x < 5 || z < 5 || x > @BORDE@ || z > @BORDE@)
                 continue;
             vector candidato = Vector(x, GetGame().SurfaceY(x, z) + 0.1, z);
             if (!MongeLibre(candidato, true))
@@ -120,7 +120,7 @@ class MongePunto
             {
                 string error;
                 MongePunto guardado;
-                if (JsonFileLoader<MongePunto>.LoadFile(m_MongeRuta, guardado, error) && guardado && guardado.Miembros && guardado.X > 0 && guardado.X < 15360 && guardado.Z > 0 && guardado.Z < 15360)
+                if (JsonFileLoader<MongePunto>.LoadFile(m_MongeRuta, guardado, error) && guardado && guardado.Miembros && guardado.X > 0 && guardado.X < @LADO@ && guardado.Z > 0 && guardado.Z < @LADO@)
                     m_MongeOrigen = guardado;
                 else
                     Print("[MongeInicio] Error al leer origen");
@@ -165,7 +165,7 @@ class MongePunto
                 paso = Math.RandomFloat(0, radio);
             float x = centro[0] + paso * Math.Cos(angulo);
             float z = centro[2] + paso * Math.Sin(angulo);
-            if (x < 5 || z < 5 || x > 15355 || z > 15355)
+            if (x < 5 || z < 5 || x > @BORDE@ || z > @BORDE@)
                 continue;
             vector candidato = Vector(x, GetGame().SurfaceY(x, z) + 0.1, z);
             if (MongeLibre(candidato))

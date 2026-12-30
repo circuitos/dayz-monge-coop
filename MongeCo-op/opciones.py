@@ -5,6 +5,7 @@ from tkinter.scrolledtext import ScrolledText
 import perfiles as pf
 import conducta
 import inicio
+import mapas
 
 
 def mostrar(parent,title,body):
@@ -39,7 +40,7 @@ def confirmar(parent,aviso,cambios):
     return bool(respuesta)
 
 
-def editor(parent,rows,aceptar):
+def editor(parent,rows,aceptar,mapa=None):
     top=tk.Toplevel(parent)
     top.title('IA rondadora · Facciones y patrullas')
     top.transient(parent)
@@ -140,7 +141,7 @@ def editor(parent,rows,aceptar):
         if ajustes: r['conducta']=ajustes.copy()
         if tree.selection() and 'puntos' in rows[indice()]:
             r['puntos']=rows[indice()]['puntos']
-        pf.filas(pf.LIBRE,[r])
+        pf.filas(pf.LIBRE,[r],mapa)
         return r
 
     def accion(modo):
@@ -150,7 +151,7 @@ def editor(parent,rows,aceptar):
                     raise ValueError('Hay cambios sin incorporar. Pulsa Actualizar fila o Añadir fila.')
                 if not rows and not messagebox.askyesno('Sin IA','¿Desactivar las patrullas de Expansion?',parent=top):
                     return
-                aceptar(pf.filas(pf.LIBRE,rows))
+                aceptar(pf.filas(pf.LIBRE,rows,mapa))
                 top.destroy()
                 return
             if modo=='Añadir fila':
@@ -158,7 +159,7 @@ def editor(parent,rows,aceptar):
                 i=len(rows)
                 nueva=datos()
                 nueva.pop("puntos",None)
-                pf.filas(pf.LIBRE,rows+[nueva])
+                pf.filas(pf.LIBRE,rows+[nueva],mapa)
                 rows.append(nueva)
             else:
                 i=indice()
@@ -166,7 +167,7 @@ def editor(parent,rows,aceptar):
                     rows.pop(i)
                 else:
                     nueva=datos()
-                    pf.filas(pf.LIBRE,rows[:i]+[nueva]+rows[i+1:])
+                    pf.filas(pf.LIBRE,rows[:i]+[nueva]+rows[i+1:],mapa)
                     rows[i]=nueva
             refrescar(i)
         except ValueError as exc:
@@ -185,7 +186,9 @@ def editor(parent,rows,aceptar):
 
 
 class Barra:
-    def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None):
+    def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None,mapa=None):
+        self.terreno=mapa or tk.StringVar(master=parent,value=mapas.CHERNARUS)
+        self.previo=self.terreno.get()
         self.ia=None
         self.inicio=None
         self.jugadores={}
@@ -207,7 +210,28 @@ class Barra:
         except Exception as e:
             messagebox.showerror('Configuraciones',str(e),parent=self.parent)
 
+    def nombre(self):
+        return self.terreno.get()
+
+    def cambiar_mapa(self,niveles):
+        # Las coordenadas y los perfiles propios de un mapa no sirven en el otro.
+        nuevo=self.nombre()
+        if nuevo==self.previo: return False
+        if (self.ia or self.inicio) and not messagebox.askyesno('Cambiar de mapa',
+                'Las patrullas a medida y el inicio conjunto usan coordenadas de '+self.previo+
+                '. Se retirarán del panel. Exporta antes el perfil si quieres conservarlo. ¿Continuar?',parent=self.parent,default='no'):
+            self.terreno.set(self.previo)
+            return False
+        self.previo=nuevo
+        self.ia=self.inicio=None
+        niveles.configure(values=pf.POR_MAPA[nuevo])
+        if self.level.get() not in pf.LEVELS:
+            self.level.set(pf.DENSA if nuevo==mapas.LIVONIA else pf.ACTIVO)
+        self.estado.set('Mapa '+nuevo+' · mundo, copias e informes independientes · '+self.level.get())
+        return True
+
     def incluir(self,d):
+        if self.nombre()!=mapas.CHERNARUS: d['mapa']=self.nombre()
         if self.inicio: d['inicio']=self.inicio
         if self.vision is not None: d['vision']=self.vision.copy()
         if self.jugadores: d['jugadores']=self.jugadores.copy()
@@ -221,19 +245,21 @@ class Barra:
         self.estado.set(pf.resumen(rows)+' · '+('Pendiente de aplicar' if self.produccion else 'Pulsa Simular'))
 
     def filas(self):
-        return pf.filas(self.level.get(),self.ia if self.level.get()==pf.LIBRE else None)
+        return pf.filas(self.level.get(),self.ia if self.level.get()==pf.LIBRE else None,self.nombre())
 
     def editar(self):
-        editor(self.parent,self.filas(),self.aceptar)
+        editor(self.parent,self.filas(),self.aceptar,self.nombre())
 
     def mapa(self):
         from mapa import Mapa
-        Mapa(self.parent,self.filas(),self.aceptar,self.servidor() if self.servidor else None,self.inicio)
+        Mapa(self.parent,self.filas(),self.aceptar,self.servidor() if self.servidor else None,self.inicio,mapa=self.nombre())
 
     def apariciones(self,close):
         d=self.inicio or inicio.defecto()
+        nombre_mapa=self.nombre()
+        catalogo=mapas.terreno(nombre_mapa).catalogo
         top=tk.Toplevel(self.parent)
-        top.title('Aparición humana · Chernarus')
+        top.title('Aparición humana · '+nombre_mapa)
         top.transient(self.parent)
         f=ttk.Frame(top,padding=12)
         f.pack(fill='both',expand=True)
@@ -250,7 +276,7 @@ class Barra:
             campos[k]=tk.StringVar(value=d[k])
             ttk.Entry(linea,textvariable=campos[k],width=6).pack(side='left',padx=3)
         ttk.Label(f,text='5–20 m al primero · 30–1800 s · radio de búsqueda 30–500 m.\nCon ubicación · un único sorteo entre los puntos marcados.').pack(anchor='w',pady=5)
-        nombres=list(inicio.CATALOGO)
+        nombres=list(catalogo)
         volver=tk.BooleanVar(value=d.get('volver',True))
         ttk.Checkbutton(f,text='Conjunta · volver al origen del grupo al morir',variable=volver).pack(anchor='w')
         previo=tk.StringVar(value=d.get('anterior','Sin recuperación'))
@@ -265,7 +291,7 @@ class Barra:
         lista.configure(yscrollcommand=sc.set)
         lista.pack(fill='both',expand=True)
         for i,n in enumerate(nombres):
-            v=inicio.CATALOGO[n]
+            v=catalogo[n]
             lista.insert('end',f"{v['categoria']} · {n}   {v['centro']}")
             if n in d['lugares']: lista.selection_set(i)
         def agregar(pt):
@@ -280,14 +306,14 @@ class Barra:
         lista.bind('<<ListboxSelect>>',elegir)
         acciones=ttk.Frame(f)
         acciones.pack(fill='x',pady=5)
-        categorias=list(dict.fromkeys(v['categoria'] for v in inicio.CATALOGO.values()))
+        categorias=list(dict.fromkeys(v['categoria'] for v in catalogo.values()))
         combo=ttk.Combobox(acciones,values=categorias,state='readonly',width=17)
         combo.current(0)
         combo.pack(side='left')
         def grupo():
             elegir()
             for i,n in enumerate(nombres):
-                if inicio.CATALOGO[n]['categoria']==combo.get(): lista.selection_set(i)
+                if catalogo[n]['categoria']==combo.get(): lista.selection_set(i)
         ttk.Button(acciones,text='Añadir categoría',command=grupo).pack(side='left')
         ttk.Button(acciones,text='Vaciar',command=lambda:lista.selection_clear(0,'end')).pack(side='left')
         def leer():
@@ -305,19 +331,19 @@ class Barra:
             from mapa import Mapa
             elegir()
             actual=leer()
-            inicio.validar(dict(actual,modo=inicio.MODOS[2]))
+            inicio.validar(dict(actual,modo=inicio.MODOS[2]),nombre_mapa)
             def aceptar(pts):
                 if len(actual['puntos'])+len(pts)>30:
                     raise ValueError('Máximo de 30 puntos personalizados.')
                 for pt in pts: agregar(pt)
-            v=Mapa(top,self.filas(),None,self.servidor() if self.servidor else None,actual,aceptar)
+            v=Mapa(top,self.filas(),None,self.servidor() if self.servidor else None,actual,aceptar,mapa=self.nombre())
             top.wait_window(v.top)
             top.grab_set()
         def guardar():
             valor=None
             if modo.get() in inicio.MODOS[2:]:
                 valor=leer()
-                inicio.validar(valor)
+                inicio.validar(valor,nombre_mapa)
             self.inicio=valor
             close.set(modo.get()==inicio.MODOS[1])
             self.estado.set('Aparición · '+modo.get()+' · '+('Pendiente de aplicar' if self.produccion else 'Pulsa Simular'))
@@ -337,7 +363,8 @@ class Barra:
         d=self.elegir()
         if d:
             self.cargar(d)
-            self.estado.set('Perfil importado · '+pf.resumen(pf.filas(d['level'],d.get('ia')))+
+            self.previo=self.nombre()
+            self.estado.set('Perfil importado · '+pf.resumen(pf.filas(d['level'],d.get('ia'),d.get('mapa')))+
                             (' · Pendiente de aplicar' if self.produccion else ' · Simulación local'))
 
     def guardar(self,biblioteca):

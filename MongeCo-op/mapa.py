@@ -3,31 +3,27 @@ import copy
 import math
 import inicio
 import json
+import mapas
 import tkinter as tk
 from tkinter import ttk, messagebox
 import xml.etree.ElementTree as ET
 import perfiles as pf
 
 DIR=pf.BASE/'Cartografia'
-LADO=15360
+LADO=mapas.terreno().lado
 COLORES=dict(Civilian='#63f7aa',Raiders='#ff7168',West='#73caff',East='#ffaf42',
               Guards='#fff47e',Mercenaries='#da9fff')
 COLORES[pf.SNIPER_ROLE]='#ff984c'
-LUGARES=[('Tisy',1700,14150),('Novaya',3400,13000),('NWAF',4550,10300),
-         ('Vybor',3800,8900),('Zelenogorsk',2740,5310),('Stary Sobor',6110,7740),
-         ('Severograd',7970,12630),('Novodmitrovsk',11500,14650),
-         ('Krasnostav',11200,12200),('Berezino',12230,9540),('Gorka',9600,8810),
-         ('Solnichniy',13300,6230),('Balota',4550,2450),('Cherno',6600,2460),
-         ('Elektro',10480,2300),('Kamyshovo',12100,3550)]
+LUGARES=mapas.terreno().lugares
 
-def pixel(pt,size):
-    return pt[0]*size/LADO,(LADO-pt[1])*size/LADO
+def pixel(pt,size,lado=LADO):
+    return pt[0]*size/lado,(lado-pt[1])*size/lado
 
-def metros(x,y,size):
-    return [round(x*LADO/size),round(LADO-y*LADO/size)]
+def metros(x,y,size,lado=LADO):
+    return [round(x*lado/size),round(lado-y*lado/size)]
 
-def fuentes(server=None):
-    ref=json.loads((DIR/'referencia.json').read_text(encoding='utf8'))
+def fuentes(server=None,mapa=None):
+    ref=server.terreno.referencia if server else mapas.terreno(mapa).referencia
     edificios=ref['edificios']
     if server:
         path=server.original if server.original.exists() else server.ai
@@ -51,13 +47,13 @@ def fuentes(server=None):
         nombre='Desarrollo · orígenes estimados de la misión oficial'
     return obj,edificios,nombre
 
-def candidatos(rows,obj,edificios):
+def candidatos(rows,obj,edificios,mapa=None):
     # La vista conserva las filas sin origen para que el usuario pueda completarlas.
     vacias=[i for i,r in enumerate(rows) if 'puntos' in r and len(r['puntos'])<r['grupos']]
     validas=copy.deepcopy(rows)
     for i in vacias:
         validas[i]['puntos']=[[j+1,1] for j in range(rows[i]['grupos'])]
-    data=pf.patrullas(obj,pf.LIBRE,validas,vista=True)
+    data=pf.patrullas(obj,pf.LIBRE,validas,vista=True,mapa=mapa)
     pts=[[] for r in rows]
     for p in data['Patrols']:
         if p['LoadBalancingCategory']==pf.SNIPER_ROLE:
@@ -97,24 +93,26 @@ def en_rango(pt,rows,pts):
 
 
 class Mapa:
-    def __init__(self,parent,rows,aceptar,server=None,config=None,marcar=None):
-        self.guerra=any(rows==pf.filas(n) for n in pf.GUERRA)
+    def __init__(self,parent,rows,aceptar,server=None,config=None,marcar=None,mapa=None):
+        self.terreno=mapas.terreno(mapa)
+        self.lado=self.terreno.lado
+        self.guerra=any(rows==pf.filas(n) for n in pf.GUERRAS if n in pf.POR_MAPA[self.terreno.nombre])
         self.marcar=marcar
         self.nuevos=[]
-        self.humanos=inicio.centros(config) if config and config['modo']==inicio.MODOS[3] else []
+        self.humanos=inicio.centros(config,mapa) if config and config['modo']==inicio.MODOS[3] else []
         self.radio=config['radio'] if config else 0
         pf.exigir(rows or marcar or self.humanos,'Crea una fila o selecciona ubicaciones de inicio.')
-        self.obj,self.edif,fuente=fuentes(server)
+        self.obj,self.edif,fuente=fuentes(server,mapa)
         self.rows=copy.deepcopy(rows)
         self.original=copy.deepcopy(rows)
-        self.pts=candidatos(rows,self.obj,self.edif)
+        self.pts=candidatos(rows,self.obj,self.edif,mapa)
         self.aceptar=aceptar
         self.fondos={}
         capas_disponibles=['Vista aérea']
-        if (DIR/'Senderismo.png').is_file(): capas_disponibles.insert(0,'Senderismo')
+        if self.terreno.nombre==mapas.CHERNARUS and (DIR/'Senderismo.png').is_file(): capas_disponibles.insert(0,'Senderismo')
         self.capa=tk.StringVar(master=parent,value=capas_disponibles[0])
         self.top=t=tk.Toplevel(parent)
-        t.title('MongeCo-op  /  Chernarus · '+fuente)
+        t.title('MongeCo-op  /  '+self.terreno.nombre+' · '+fuente)
         t.geometry('%dx%d'%(min(1160,t.winfo_screenwidth()-60),min(830,t.winfo_screenheight()-90)))
         t.rowconfigure(1,weight=1)
         t.columnconfigure(0,weight=1)
@@ -129,7 +127,7 @@ class Mapa:
         self.anillos=tk.StringVar(value='Seleccionado')
         cab=tk.Frame(t,bg='#132e32',pady=7)
         cab.grid(row=0,columnspan=2,sticky='ew')
-        tk.Label(cab,text='  CHERNARUS    /    '+fuente,bg='#132e32',fg='#ccf6de',font=('Segoe UI',10,'bold')).pack(side='left')
+        tk.Label(cab,text='  '+self.terreno.nombre.upper()+'    /    '+fuente,bg='#132e32',fg='#ccf6de',font=('Segoe UI',10,'bold')).pack(side='left')
         for nombre,cmd in [('Ampliar',self.ampliar),('+',lambda:self.escala(1)),('−',lambda:self.escala(-1)),('Centrar',self.centrar)]:
             ttk.Button(cab,text=nombre,width=8,command=cmd).pack(side='right',padx=2)
         capas=ttk.Combobox(cab,width=13,textvariable=self.capa,state='readonly',values=capas_disponibles)
@@ -212,13 +210,13 @@ class Mapa:
         t.update_idletasks()
         self.refrescar()
         if self.guerra:
-            self.enfocar(pf.NWAF,cv.winfo_width()/2,cv.winfo_height()/2)
+            self.enfocar(self.terreno.foco,cv.winfo_width()/2,cv.winfo_height()/2)
         t.grab_set()
 
     def cargar_capa(self):
         # La retícula de 1 km del plano mide 117,19 px. El reborde no es terreno.
         sendero=self.capa.get()=='Senderismo'
-        archivo='Senderismo.png' if sendero else 'Chernarus.png'
+        archivo='Senderismo.png' if sendero else self.terreno.imagen
         if archivo not in self.fondos:
             self.fondos[archivo]=tk.PhotoImage(master=self.top,file=str(DIR/archivo))
         fondo=self.fondos[archivo]
@@ -234,7 +232,7 @@ class Mapa:
     def cambiar_capa(self,*args):
         x,y=self.cv.winfo_width()/2,self.cv.winfo_height()/2
         a,b=self.origen()
-        pt=metros(self.cv.canvasx(x)-a,self.cv.canvasy(y)-b,self.size)
+        pt=metros(self.cv.canvasx(x)-a,self.cv.canvasy(y)-b,self.size,self.lado)
         self.labels.set(self.capa.get()=='Vista aérea')
         self.cargar_capa()
         self.dibujar()
@@ -248,12 +246,12 @@ class Mapa:
 
     def xy(self,pt):
         a,b=self.origen()
-        x,y=pixel(pt,self.size)
+        x,y=pixel(pt,self.size,self.lado)
         return a+x,b+y
 
     def coord(self,e):
         a,b=self.origen()
-        return metros(self.cv.canvasx(e.x)-a,self.cv.canvasy(e.y)-b,self.size)
+        return metros(self.cv.canvasx(e.x)-a,self.cv.canvasy(e.y)-b,self.size,self.lado)
 
     def posicion(self,e):
         x,z=self.coord(e)
@@ -274,7 +272,7 @@ class Mapa:
         if nivel==self.zoom:return
         x,y=(e.x,e.y) if e else (self.cv.winfo_width()/2,self.cv.winfo_height()/2)
         a,b=self.origen()
-        pt=metros(self.cv.canvasx(x)-a,self.cv.canvasy(y)-b,self.size)
+        pt=metros(self.cv.canvasx(x)-a,self.cv.canvasy(y)-b,self.size,self.lado)
         self.zoom=nivel
         self.cargar_capa()
         self.dibujar()
@@ -305,7 +303,7 @@ class Mapa:
         i=self.indice
         r=self.rows[i]
         self.combo.current(i)
-        self.pts=candidatos(self.rows,self.obj,self.edif)
+        self.pts=candidatos(self.rows,self.obj,self.edif,self.terreno.nombre)
         pts=self.pts[i]
         self.seleccion=max(0,min(self.seleccion,len(pts)-1))
         tipo='Manual' if 'puntos' in r else ('Edificios estimados' if r['ruta']=='ROAMING_LOCAL' else 'Automático')
@@ -331,12 +329,12 @@ class Mapa:
         if self.capa.get()=='Senderismo':
             c.create_text(a+self.size/2,b+self.im.height()+13,text='Franja sur sin cobertura · cambia a Vista aérea',fill='white')
         if self.guerra:
-            x,y=self.xy(pf.NWAF)
-            radio=pf.RADIO*self.size/LADO
+            x,y=self.xy(self.terreno.foco)
+            radio=pf.RADIO*self.size/self.lado
             c.create_oval(x-radio,y-radio,x+radio,y+radio,outline='#fff',width=3,dash=(9,5),tags='sector')
-            c.create_text(x,y-radio+13,text='NWAF · radio de orígenes 2,5 km',fill='white',font=('Segoe UI',10,'bold'))
+            c.create_text(x,y-radio+13,text=self.terreno.sector+' · radio de orígenes 2,5 km',fill='white',font=('Segoe UI',10,'bold'))
         if self.labels.get():
-            for nom,x,z in LUGARES:
+            for nom,x,z in self.terreno.lugares:
                 u,v=self.xy([x,z])
                 c.create_text(u+1,v+1,text=nom,fill='black',font=('Segoe UI',9,'bold'))
                 c.create_text(u,v,text=nom,fill='#fdf7df',font=('Segoe UI',9,'bold'))
@@ -346,7 +344,7 @@ class Mapa:
                 x,y=self.xy(pt)
                 fila=self.rows[self.indice]
                 for k,_,col in anillos(fila):
-                    r=dict(fila,**fila.get('conducta',{}))[k]*self.size/LADO
+                    r=dict(fila,**fila.get('conducta',{}))[k]*self.size/self.lado
                     if j==self.seleccion:
                         c.create_oval(x-r,y-r,x+r,y+r,outline='#173037',width=4,dash=(5,4) if k=='retirada' else ())
                     c.create_oval(x-r,y-r,x+r,y+r,outline=col,width=2 if j==self.seleccion else 1,dash=(5,4) if k=='retirada' else ())
@@ -365,7 +363,7 @@ class Mapa:
 
         for pt in self.humanos+self.nuevos:
             x,y=self.xy(pt)
-            r=self.radio*self.size/LADO
+            r=self.radio*self.size/self.lado
             color=('white','#ffbf28','#ff344e')[riesgo(pt,self.radio,self.rows,self.pts)]
             c.create_oval(x-r,y-r,x+r,y+r,outline=color,width=2,dash=(4,2))
             c.create_polygon(x,y-8,x+8,y,x,y+8,x-8,y,fill=color,outline='black',width=2,tags='inicio')
@@ -378,7 +376,7 @@ class Mapa:
     def pulsar(self,e):
         if self.marcar:
             pt=self.coord(e)
-            if not all(0<v<LADO for v in pt): return self.aviso('Marca dentro de Chernarus.')
+            if not all(0<v<self.lado for v in pt): return self.aviso('Marca dentro de '+self.terreno.nombre+'.')
             if pt in self.humanos+self.nuevos: return self.aviso('Punto repetido.')
             self.nuevos.append(pt)
             self.dibujar()
@@ -435,8 +433,8 @@ class Mapa:
 
     def modificar(self,pt,nuevo):
         pts=list(self.pts[self.indice])
-        if self.capa.get()=='Senderismo' and pixel(pt,self.size)[1]>=self.im.height():return self.aviso('Usa Vista aérea para la franja sur.')
-        if not all(0<v<LADO for v in pt):return self.aviso('Elige una posición dentro del mapa.')
+        if self.capa.get()=='Senderismo' and pixel(pt,self.size,self.lado)[1]>=self.im.height():return self.aviso('Usa Vista aérea para la franja sur.')
+        if not all(0<v<self.lado for v in pt):return self.aviso('Elige una posición dentro del mapa.')
         if pt in pts:return self.aviso('El punto ya existe en esta fila.')
         if nuevo:
             if len(pts)>=200:return self.aviso('Máximo de 200 puntos por fila.')
@@ -474,8 +472,8 @@ class Mapa:
             self.top.destroy()
             return
         try:
-            rows=pf.filas(pf.LIBRE,self.rows)
-            pf.patrullas(self.obj,pf.LIBRE,rows)
+            rows=pf.filas(pf.LIBRE,self.rows,self.terreno.nombre)
+            pf.patrullas(self.obj,pf.LIBRE,rows,mapa=self.terreno.nombre)
         except ValueError as exc:
             return self.aviso(str(exc))
         if rows!=self.original:self.aceptar(rows)

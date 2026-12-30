@@ -1,11 +1,13 @@
 """Perfiles portables por plaza. Las identidades solo se guardan en la instalación del servidor."""
 import inicio
+import mapas
 import hashlib
 import re
 import tkinter as tk
 from tkinter import ttk, messagebox
 import equipo
 
+VERSION='1.13'
 PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
 COMUN='Usar equipo común'
 DMR='Alex Lobo Solitario · DMR'
@@ -16,7 +18,7 @@ ROPA=dict(Body='HuntingJacket_Summer',Legs='HunterPants_Brown',Feet='HikingBoots
           Back='HuntingBag',Headgear='BeanieHat_Green',Gloves='WoolGlovesFingerless_Black',
           Mask='BalaclavaMask_Black',Hips='HipPack_Green',Vest='PlateCarrierVest_Green')
 COMIDA='Honey ZagorkyChocolate ZagorkyPeanuts SodaCan_Kvass'
-UTILES='WeaponCleaningKit LeatherSewingKit DuctTape HuntingKnife BandageDressing TetracyclineAntibiotics Epinephrine Epinephrine PetrolLighter ChernarusMap'
+UTILES='WeaponCleaningKit LeatherSewingKit DuctTape HuntingKnife BandageDressing TetracyclineAntibiotics Epinephrine Epinephrine PetrolLighter ChernarusMap Compass'
 CLAUX='Black Ops Claux'
 NEGRO=dict(Body='TacticalShirt_Black',Legs='CargoPants_Black',Feet='CombatBoots_Black',
            Back='AssaultBag_Black',Headgear='BallisticHelmet_Black',Gloves='TacticalGloves_Black',
@@ -57,7 +59,7 @@ def descripcion(d):
         silenciador='normalizado o improvisado' if g==VSD else 'improvisado'
         return (f'{g} · {arma} + {optica}, silenciador {silenciador}. FX-45 con mira y silenciador. '
                 'Un cargador montado y dos de reserva por arma. 40 cartuchos de fusil y 50 de .45 sueltos. '
-                'Portaplacas con bolsillos y funda, ropa y mochila de caza, GPS con pila, mapa, cantimplora llena de agua limpia, miel, dos barritas, kvas, reparación y botiquín. '
+                'Portaplacas con bolsillos y funda, ropa y mochila de caza, GPS con pila, mapa, brújula sin pilas, cantimplora llena de agua limpia, miel, dos barritas, kvas, reparación y botiquín. '
                 'El peso reduce la resistencia.')
     return g+(' · '+' '.join(d['custom'].values()) if d['custom'] else '')
 
@@ -289,13 +291,16 @@ def generar(base,plazas,ids,comun):
     return (texto[:m.start()]+'\n'.join(funciones)+'\n    '+m.group()+'\n        '+'\n        '.join(cuerpo)+texto[m.end():]).encode('utf8')
 
 
-def cambios(a,plazas,ids,comun,botin=False):
+def cambios(a,plazas,ids,comun,botin=False,patrullas=False):
     import motor
+    import perfiles
+    mapa=comun.get('mapa')
+    terreno=mapas.terreno(mapa)
     path=a.m/'init.c'
     control=a.d/'equipo-mision.json'
     anterior=a.settings()
-    gestionado=anterior.get('jugadores') or anterior.get('inicio') or (control.exists() and motor.read(control).get('botin'))
-    gestionar=plazas or comun.get('inicio') or botin
+    gestionado=anterior.get('jugadores') or anterior.get('inicio') or (control.exists() and any(motor.read(control).get(k) for k in ('botin','patrullas')))
+    gestionar=plazas or comun.get('inicio') or patrullas
     if not gestionar and not gestionado:
         return {}
     if gestionado and not control.exists():
@@ -309,7 +314,7 @@ def cambios(a,plazas,ids,comun,botin=False):
     else:
         base=actual
     if gestionar and base.replace(b'\r\n',b'\n')!=(a.src/'init.c').read_bytes().replace(b'\r\n',b'\n'):
-        raise ValueError('Solo se admite el init.c original de Chernarus para equipo, botín o inicio conjunto.')
+        raise ValueError('Solo se admite el init.c original de '+terreno.nombre+' para equipo, patrullas o inicio conjunto.')
     if plazas:
         catalogo=set(equipo.catalog(a.m))
         for kit in [*plazas.values(),comun]:
@@ -317,12 +322,14 @@ def cambios(a,plazas,ids,comun,botin=False):
             faltan=clases-catalogo
             if faltan:
                 raise ValueError('Clases fuera de types.xml para el equipo por jugador · '+', '.join(sorted(faltan)))
-    nuevo=inicio.integrar(generar(base,plazas,ids,comun),comun.get('inicio'))
-    if botin:
+    nuevo=inicio.integrar(generar(base,plazas,ids,comun),comun.get('inicio'),mapa)
+    if patrullas:
         patron=r'class\s+CustomMission\s*:\s*MissionServer\s*\{'
-        bloque=(inicio.BASE/'botin.c').read_text('utf8')
+        imanes=terreno.imanes(comun['level'] in perfiles.GUERRAS) if comun.get('iman',True) else []
+        bloque=(inicio.BASE/'botin.c').read_text('utf8').replace('@BOTIN@',str(bool(botin)).lower())
+        bloque=bloque.replace('@IMANES@','\n'.join(f'        m_MongeImanes.Insert(Vector({x}, 0, {z}));' for x,z in imanes))
         texto,n=re.subn(patron,lambda m:m.group()+'\n'+bloque,nuevo.decode('utf8'))
         if n!=1:
             raise ValueError('CustomMission no reconocida.')
         nuevo=texto.encode('utf8')
-    return {path:nuevo,control:dict(botin=botin,base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}
+    return {path:nuevo,control:dict(version=VERSION if patrullas else '',patrullas=bool(patrullas),botin=bool(botin),base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}

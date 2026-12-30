@@ -5,6 +5,7 @@ from pathlib import Path
 import equipo
 import jugadores
 import inicio
+import mapas
 import conducta as ia19
 
 BASE = Path(__file__).resolve().parent
@@ -16,35 +17,60 @@ CONTROL='Perímetro de Guerra · 28'
 GUERRA=(CONTROL,PERIMETRO)
 NWAF=(4550,10300)
 RADIO=2500
-NIVELES=[*LEVELS,ia19.VIVO,ACTIVO,*GUERRA]
+DENSA='Livonia Densa'
+SWAROG='Perímetro de Swarog'
+GUERRAS=(*GUERRA,SWAROG)
+POR_MAPA={mapas.CHERNARUS:[*LEVELS,ia19.VIVO,ACTIVO,*GUERRA],mapas.LIVONIA:[*LEVELS,DENSA,SWAROG]}
+NIVELES=POR_MAPA[mapas.CHERNARUS]
+# Segundos de reaparición y de espera. Expansion revisa cada patrulla cada 5 s.
+RAPIDO=45
+RELEVO=30
 
 
 def perimetro(nivel):
     # Posiciones X/Z de cfgeventspawns.xml, sin vínculos a edificios del resto del mapa.
     # Facción, rol, cupos 28/40, tamaño y orígenes independientes.
     zonas=[
-        ('Civilian','Civil',3,4,1,2,[[2798,9871],[4045,11620],[5867,11512],[3752,8903],[5710,8666]]),
-        ('Raiders','Bandido solitario',4,4,1,1,[[2512,11006],[3275,9367],[6900,9868],[4478,12219],[3689,8255],[5690,11852]]),
-        ('Raiders','Banda organizada',2,3,2,3,[[3323,10626],[5745,9286],[5176,8587],[4810,12710]]),
+        ('Civilian','Civil',3,4,1,2,[[2798,9871],[4045,11620],[5867,11512],[3752,8903],[5710,8666],[3721,10298],[4066,9342],[5276,10581]]),
+        ('Raiders','Bandido solitario',4,4,1,1,[[2512,11006],[3275,9367],[6900,9868],[4478,12219],[3689,8255],[5690,11852],[4120,10454]]),
+        ('Raiders','Banda organizada',2,3,2,3,[[3323,10626],[5745,9286],[5176,8587],[4810,12710],[4463,9796]]),
         ('West','Militar',1,2,2,3,[[4801,10664],[3952,11095],[4308,8578]]),
         ('East','Militar',1,1,2,3,[[5258,9790],[2903,11594]]),
-        ('Mercenaries','Mercenario',1,2,2,2,[[4552,11487],[2992,10144],[6298,9012]]),
+        ('Mercenaries','Mercenario',1,2,2,2,[[4552,11487],[2992,10144],[6298,9012],[4577,10866]]),
         ('Guards','Guardia',1,2,2,2,[[3518,9123],[5848,10116],[2334,10266]]),
         (SNIPER_ROLE,'Francotirador',2,2,1,1,[[4832,10236],[5339,11768]])]
+    if nivel==SWAROG:
+        # Lukow tiene gas permanente. Swarog y Nadbór quedan fuera de las áreas contaminadas fijas.
+        zonas=[
+            ('Civilian','Civil',4,4,1,2,[[6383,3868],[5722,4035],[5925,5013],[3159,2952],[6783,4831]]),
+            ('Raiders','Bandido solitario',4,4,1,1,[[6377,4695],[7248,2937],[3084,2534],[7647,2681],[6024,662]]),
+            ('Raiders','Banda organizada',4,4,2,3,[[5306,3676],[6868,4171],[7188,3714],[3503,4181],[4889,856]]),
+            ('West','Militar',3,3,2,3,[[5080,2137],[5682,3731],[5424,1501]]),
+            ('East','Militar',2,2,2,3,[[4742,2553],[4933,3242]]),
+            ('Mercenaries','Mercenario',2,2,2,2,[[5522,4905],[7322,2621],[4495,4810]]),
+            ('Guards','Guardia',1,1,2,2,[[6056,4021],[3369,2087]]),
+            (SNIPER_ROLE,'Francotirador',2,2,1,1,[[6508,3161],[3906,2211]])]
     rows=[]
     for fac,rol,base,alto,lo,hi,puntos in zonas:
-        r=fila(fac,alto if nivel==PERIMETRO else base)
+        r=fila(fac,base if nivel==CONTROL else alto)
         fijo=fac==SNIPER_ROLE
         r.update(ia19.modelo(rol),puntos=puntos,min=lo,max=hi,prob=100,
                  ruta='ROAMING' if fijo else 'ROAMING_LOCAL',
                  desde=800 if fijo else 400,hasta=1600 if fijo else 1500,
-                 retirada=1950 if fijo else 1800,espera=120,reaparicion=720 if fijo else 420)
+                 retirada=1950 if fijo else 1800,espera=RELEVO,reaparicion=120 if fijo else RELEVO)
         if fac=='Mercenaries':
             r['hasta']=1550
         if fac=='Guards':
             r['conducta'].update(puesto='Mantener posición',Speed='STATIC')
+        acudir(r,800)
         rows.append(r)
     return rows
+
+
+def acudir(r,metros):
+    # Los disparos atraen a quienes combaten. Civiles, guardias y tiradores conservan su límite.
+    if r['conducta']['rol'] not in ('Civil','Guardia','Francotirador'):
+        r['conducta']['NoiseInvestigationDistanceLimit']=metros
 
 
 def activo():
@@ -54,8 +80,29 @@ def activo():
     puntos.extend([[13059,7051],[9896,1842],[14026,14267]])
     for i,r in enumerate(rows[:3]):
         r.update(puntos=puntos[i::3],prob=(90,100,85)[i],desde=450,hasta=1450,
-                 retirada=1850,espera=120,reaparicion=480)
-    rows[3].update(desde=600,hasta=1550,retirada=1950,espera=150,reaparicion=600)
+                 retirada=1850)
+    rows[3].update(desde=600,hasta=1550,retirada=1950)
+    for r in rows: acudir(r,600)
+    return rows
+
+
+def densa():
+    # Livonia ocupa menos terreno que Chernarus y recibe más patrullas simultáneas.
+    malla=mapas.MALLA_LIVONIA
+    bases=[v['origen'] for v in mapas.terreno(mapas.LIVONIA).catalogo.values() if v['categoria']=='Bases militares']
+    rows=[]
+    for fac,rol,n,lo,hi,puntos in [
+        ('Civilian','Civil',4,1,2,malla[::4]),('Raiders','Bandido solitario',5,1,1,malla[1::4]),
+        ('Raiders','Banda organizada',4,2,3,malla[2::4]),('Mercenaries','Mercenario',2,2,2,malla[3::4]),
+        ('West','Militar',3,2,3,bases[::2]),('East','Militar',2,2,3,bases[1::2]),
+        (SNIPER_ROLE,'Francotirador',2,1,1,[[6508,3161],[8490,2832],[9396,8118],[4862,7318]])]:
+        r=fila(fac,n)
+        r.update(ia19.modelo(rol),puntos=[list(p) for p in puntos],min=lo,max=hi,prob=100,
+                 ruta='ROAMING' if fac in ('Civilian','Raiders',SNIPER_ROLE) else 'ROAMING_LOCAL',
+                 desde=400,hasta=1400,retirada=1800)
+        if fac==SNIPER_ROLE: r.update(desde=750,hasta=1700,retirada=2100)
+        acudir(r,600)
+        rows.append(r)
     return rows
 
 
@@ -87,19 +134,21 @@ def fila(fac,grupos=1,precision=32):
     row=dict(faccion=fac,kit=FACCIONES[fac][1],ruta='ROAMING_LOCAL' if local else 'ROAMING',
                 saqueo='DEFAULT' if local else 'ALL',grupos=grupos,min=1,max=2 if fac=='Civilian' else 3,
                 prob=80,precisionMin=8,precisionMax=precision,desde=350,hasta=2000,retirada=3000,
-                reaparicion=900,espera=300)
+                reaparicion=RAPIDO,espera=RAPIDO)
     if fac==SNIPER_ROLE:
-        row.update(min=1,max=1,prob=40,precisionMin=15,precisionMax=30,saqueo='DEFAULT')
+        row.update(min=1,max=1,prob=40,precisionMin=15,precisionMax=30,saqueo='DEFAULT',reaparicion=180)
     return row
 
 
-def filas(level,ia=None):
-    if level in GUERRA:
+def filas(level,ia=None,mapa=None):
+    terreno=mapas.terreno(mapa)
+    if level in (DENSA,SWAROG): mapa,terreno=mapas.LIVONIA,mapas.terreno(mapas.LIVONIA)
+    if level in GUERRAS:
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
-        return filas(LIBRE,perimetro(level))
-    if level in (ia19.VIVO,ACTIVO):
+        return filas(LIBRE,perimetro(level),mapa)
+    if level in (ia19.VIVO,ACTIVO,DENSA):
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
-        return filas(LIBRE,activo() if level==ACTIVO else ia19.vivo(fila))
+        return filas(LIBRE,densa() if level==DENSA else activo() if level==ACTIVO else ia19.vivo(fila),mapa)
     if level in LEVELS:
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
         a,b,c,p=LEVELS[level]
@@ -118,7 +167,7 @@ def filas(level,ia=None):
         if 'puntos' in r:
             pts=r['puntos']
             exigir(isinstance(pts,list) and 1<=len(pts)<=200,err+'elige entre 1 y 200 orígenes manuales.')
-            exigir(all(isinstance(pt,list) and len(pt)==2 and all(type(v) is int and 0<v<15360 for v in pt) for pt in pts),err+'coordenadas X, Z fuera de Chernarus.')
+            exigir(all(isinstance(pt,list) and len(pt)==2 and all(type(v) is int and 0<v<terreno.lado for v in pt) for pt in pts),err+'coordenadas X, Z fuera de '+terreno.nombre+'.')
             exigir(len({tuple(pt) for pt in pts})==len(pts),err+'hay puntos repetidos.')
         for (k,(lo,hi)),nombre in zip(LIMITES.items(),ETIQUETAS):
             exigir(type(r[k]) is int and lo<=r[k]<=hi,err+f'{nombre} debe estar entre {lo} y {hi}.')
@@ -144,15 +193,19 @@ def resumen(rows):
 def validar(datos):
     d=copy.deepcopy(datos)
     claves={'level','gear','day','night','rain','close','custom'}
-    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','botin'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','botin','iman','mapa'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
     exigir(type(d.get('botin',True)) is bool,'El botín debe ser booleano.')
+    exigir(type(d.get('iman',True)) is bool,'Las zonas imán deben ser booleanas.')
+    mapa=mapas.terreno(d.get('mapa')).nombre
+    if mapa==mapas.CHERNARUS: d.pop('mapa',None)
+    exigir(d['level']==LIBRE or d['level'] in POR_MAPA[mapa],'El perfil de patrullas no corresponde a '+mapa+'.')
     exigir(type(d.get('diurno',True)) is bool,'El inicio diurno debe ser booleano.')
     if 'inicio' in d:
-        inicio.validar(d['inicio'])
+        inicio.validar(d['inicio'],mapa)
         exigir(d['close'] is False,'El inicio conjunto es incompatible con Cercana.')
     if 'vision' in d: ia19.validar_noche(d['vision'])
     jugadores.validar(d.get('jugadores',{}))
-    filas(d['level'],d.get('ia'))
+    filas(d['level'],d.get('ia'),mapa)
     exigir(isinstance(d['custom'],dict) and all(isinstance(v,str) for v in d['custom'].values()),'Equipo personalizado incorrecto.')
     exigir(d['gear'] in list(equipo.SETS)+[equipo.CUSTOM],'Equipo desconocido.')
     if d['custom'] or d['gear']==equipo.CUSTOM:
@@ -174,7 +227,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -194,6 +247,7 @@ def exportar(path,datos):
     if 'inicio' in d or d['level']==ACTIVO: version='MongeCo-op/1.10'
     if 'diurno' in d or d['level'] in GUERRA: version='MongeCo-op/1.11'
     if 'botin' in d or {'anterior','volver'} & d.get('inicio',{}).keys(): version='MongeCo-op/1.12'
+    if 'mapa' in d or 'iman' in d: version='MongeCo-op/1.13'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
@@ -205,6 +259,8 @@ def diferencias(a,b):
         d=validar(d)
         out=dict(Perfil=d['level'],Día=d['day'],Noche=d['night'],Lluvia=d['rain'],
                  Cercanía=d['close'],Equipo=d['gear'])
+        out['Mapa']=d.get('mapa',mapas.CHERNARUS)
+        out['Zonas imán']=d.get('iman',True)
         out['Botín IA']=d.get('botin',True)
         out['Reloj al arrancar']='09:00' if d.get('diurno',True) else 'Persistente'
         if 'inicio' in d:
@@ -214,7 +270,7 @@ def diferencias(a,b):
         out['Visión nocturna global']=str(d.get('vision','Original'))
         for plaza,kit in d.get('jugadores',{}).items():
             out['Equipo · '+plaza]=kit['gear']+' '+json.dumps(kit['custom'],sort_keys=True,ensure_ascii=False)
-        for i,r in enumerate(filas(d['level'],d.get('ia')),1):
+        for i,r in enumerate(filas(d['level'],d.get('ia'),d.get('mapa')),1):
             for clave,valor in r.get('conducta',{}).items():
                 out[f'Grupo {i} · '+ia19.ETIQUETAS[clave]]=valor
             out[f'Grupo {i} · orígenes X/Z']=str(r.get('puntos','Automáticos'))
@@ -226,10 +282,10 @@ def diferencias(a,b):
                      if x.get(k)!=y.get(k)) or 'Sin diferencias de juego.'
 
 
-def patrullas(obj,level,ia=None,vista=False,botin=True):
+def patrullas(obj,level,ia=None,vista=False,botin=True,mapa=None):
     obj=copy.deepcopy(obj)
     exigir(obj.get('m_Version')==32,'Se esperaba AIPatrolSettings v32. Revisa la versión de Expansion.')
-    rows=filas(level,ia)
+    rows=filas(level,ia,mapa)
     pools=obj['Patrols']
     origenes={
         'ROAMING':[p for p in pools if p.get('Behaviour')=='ROAMING' and p.get('Waypoints')
@@ -260,7 +316,7 @@ def patrullas(obj,level,ia=None,vista=False,botin=True):
         origen=origen[::2]+origen[1::2]
         for (i,r),n in zip(subset,cupos):
             fac=r['faccion']
-            cat=FACCIONES[fac][0]+('_'+str(i) if level in (LIBRE,ia19.VIVO,ACTIVO,*GUERRA) else '')
+            cat=FACCIONES[fac][0]+('_'+str(i) if level not in LEVELS else '')
             caps[cat]=tope(r['grupos'])
             bases=origen[:n]
             if 'puntos' in r:
@@ -277,7 +333,8 @@ def patrullas(obj,level,ia=None,vista=False,botin=True):
                          AccuracyMin=r['precisionMin']/100,AccuracyMax=r['precisionMax']/100,
                          Chance=r['prob']/100,MinDistRadius=r['desde'],MaxDistRadius=r['hasta'],
                          DespawnRadius=r['retirada'],RespawnTime=r['reaparicion'],DespawnTime=r['espera'],
-                         Persist=0,CanBeTriggeredByAI=0,UnlimitedReload=0,LootingBehaviour=r['saqueo'])
+                         Persist=0,CanBeTriggeredByAI=0,UnlimitedReload=0,LootingBehaviour=r['saqueo'],
+                         EnableFlankingOutsideCombat=1)
                 ia19.aplicar(p,r)
                 result.append(p)
             origen=origen[n:]
@@ -316,8 +373,9 @@ def patrullas(obj,level,ia=None,vista=False,botin=True):
                      Waypoints=[' '.join(map(str,pt)) if cadenas else list(pt) for pt in candidatos])
             ia19.aplicar(p,r)
             result.append(p)
-    if botin:
-        for p in result:
-            p.update(Name='Monge112_'+p['Name'],CanBeLooted=1)
+    for p in result:
+        # El prefijo activa en la misión los relevos, las zonas imán y los suministros.
+        p['Name']='Monge113_'+p['Name']
+        if botin: p['CanBeLooted']=1
     obj.update(Enabled=int(bool(rows)),Patrols=result,LoadBalancingCategories=caps)
     return obj

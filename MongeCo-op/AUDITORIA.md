@@ -1,3 +1,46 @@
+# MongeCo-op 1.13 · Presión constante y Livonia
+
+## Por qué se vaciaba el aeródromo
+
+Lectura del código de Expansion AI 1.9.88 (revisión bd99afc), sin observación directa en la partida. eAIDynamicPatrol da por eliminado un grupo cuando no le quedan vivos, pero solo lo retira si su lista de bajas está vacía o si no hay jugadores dentro del radio de retirada, 1800 m en el perímetro. Los cadáveres permanecen en esa lista mientras existan, hasta 3600 s con el ajuste habitual CleanupLifetimeDeadPlayer. Quedarse en el NWAF después de limpiar bloqueaba cada origen usado, con independencia de la reaparición configurada. Reducir solo los tiempos no lo habría corregido.
+
+El script de misión registra las bajas de las patrullas Monge113_ y las suelta de su grupo cada cinco segundos cuando no queda nadie vivo. Los cuerpos no se borran en ese paso. Se eliminan después de 20 min, o antes si hay más de 40, y nunca con un jugador a menos de 100 m. Expansion pone entonces en marcha sus propios contadores.
+
+## Valores por defecto
+
+| Perfil | Reaparición y espera | Tiradores, reaparición |
+|---|---:|---:|
+| Perímetros de Guerra y de Swarog | 30 s | 120 s |
+| Resto | 45 s | 180 s |
+
+Son mínimos. Un origen necesita además cupo libre y un jugador dentro del anillo de activación. Con un jugador más cerca que la distancia mínima, 400 m en el perímetro, no aparece nadie. Esa distancia se mantiene para evitar apariciones a la vista.
+
+El perímetro pasa de 28 a 34 orígenes. Los seis añadidos quedan próximos al centro de la pista y mantienen separación mínima de 300 m. En la cuadrícula de 100 m siguen cubiertos los 1961 puntos. Desde los centros de NWAF, Grishino, Lopatino, Novaya y Cruce de Kabanino hay 16, 10, 7, 6 y 15 orígenes en rango. Los topes de 28 y 40 IA no cambian.
+
+## Escasez y zonas de combate
+
+La IA de Expansion revisada no tiene hambre, inventario objetivo ni planificación por el mapa. Gasta la munición que lleva, porque UnlimitedReload es 0, y puede recoger armas. No se desplaza a un lugar porque le falte algo. Se imita el efecto con cuatro mecanismos. Hay facciones hostiles próximas entre sí. El límite de investigación de ruido sube a 800 m en los perímetros y a 600 m en Chernarus Activo y Livonia Densa, salvo en civiles, guardias y tiradores. El relevo es rápido. Las zonas imán envían como máximo tres patrullas errantes a la zona militar más próxima, entre 450 y 2500 m, y las dejan rondando allí. También se desvían las de recorrido local, que forman los perímetros, porque Expansion guarda ROAMING_LOCAL como ROAMING. No se desvían las civiles, las que están en combate ni las que esperan en un puesto. CanBeTriggeredByAI sigue en 0 para evitar activaciones en cadena lejos de los jugadores.
+
+## Letalidad
+
+EnableFlankingOutsideCombat queda en 1 para todas las patrullas móviles. Los tiradores heredan el valor porque esperan en puestos HALT. En el perfil de referencia de Expansion estaba desactivado. No se han tocado la puntería, el daño, la recarga ilimitada ni la visión nocturna. Son ajustes de dificultad o contradicen la escasez.
+
+## Botín
+
+El objetivo baja del 50–65 % al 25–32 % de las casillas. Se añade agua o comida, en lugar de ambas, y la mochila solo cuando faltan casillas. La reserva por arma, un cargador o montón compatible al 50–100 %, no se reduce. Es la interpretación de la petición de los jugadores y puede superar por sí sola el objetivo en IA con poco espacio.
+
+## Livonia
+
+mapas.py reúne la misión, los límites, el reloj, los catálogos y las zonas de cada mapa. Livonia usa MongeCo-op.enoch y MongeCo-op-Livonia, con copias e informes propios. Cada perfil JSON indica su mapa y no se puede aplicar en el otro. Los orígenes proceden de cfgeventspawns.xml y los inicios de edificios de mapgrouppos.xml en 7d5a029. Se excluyen con margen las ocho áreas de cfgEffectArea.json, que cubren el aeródromo de Lukow y la zona de Radunin. El centro del perímetro es X 5350, Z 3000. El nombre Swarog para el conjunto militar de X 5030, Z 2135 y el resto de etiquetas son orientativos. La malla de Livonia Densa cubre 514 de 529 puntos interiores en la estimación geométrica.
+
+46 IA en 12,8 km de lado frente a 27 en los 15,4 km de Chernarus Activo suponen unas 2,5 veces más IA por superficie de mapa, contando el mar de Chernarus como superficie. Sobre tierra firme la diferencia es menor. El coste en FPS no se ha medido.
+
+## Verificación
+
+55 pruebas de regresión y 7 de aislamiento con Python 3.12, incluidas 12 gráficas. Cubren la conservación de Chernarus al preparar, aplicar, archivar y restaurar Livonia, la geometría contra los datos oficiales, las áreas con gas, el cambio de mapa en ambos paneles, el script generado, los tiempos, el flanqueo, el botín y la brújula. Las pruebas leen el texto del script y no lo compilan.
+
+Pendiente en el anfitrión la compilación Enforce, el tiempo real entre bajas y aparición, los desplazamientos hacia zonas imán, el saqueo de cadáveres soltados, el inventario, el terreno de Livonia y la carga. Sigue L de PRIMERO-LUNA.txt. Los apartados siguientes son históricos.
+
 # MongeCo-op 1.12 · Regreso y botín
 
 La 1.11 consumía la marca al primer nacimiento, descartaba cuentas repetidas y perdía el centro al reiniciar. El equipo se aplicaba por otra vía. Ahora el primer puesto aceptado y los identificadores internos del grupo se guardan en Perfil/MongeOrigen112.json. El regreso se resuelve antes de consultar la ventana y antes de CreatePlayer. La recuperación opcional para partidas antiguas fija un puesto cerca del lugar elegido para todos los nuevos personajes. No recupera la coordenada histórica. Nueva partida archiva el origen anterior. Los fallos de lectura, escritura y terreno se anuncian en script.

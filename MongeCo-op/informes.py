@@ -11,7 +11,7 @@ import seguimiento
 
 
 def carpeta(a):
-    return a.s/'MongeCo-op-Informes'
+    return a.s/(a.d.name+'-Informes')
 
 
 def registros(a):
@@ -28,11 +28,11 @@ def preparar(a):
     d=a.settings()
     perfil='Primer inicio · sin perfil aplicado'
     if a.original.exists():
-        _,n,b=pf.totales(pf.filas(d['level'],d.get('ia')))
+        _,n,b=pf.totales(pf.filas(d['level'],d.get('ia'),d.get('mapa')))
         perfil=f"{d['level']} · límites configurados de {n} patrullas y {b} IA"
     roles=[]
     if a.original.exists():
-        for r in pf.filas(d['level'],d.get('ia')):
+        for r in pf.filas(d['level'],d.get('ia'),d.get('mapa')):
             if 'conducta' in r:
                 roles.append(pf.ia19.ver(r))
     previo={}
@@ -55,7 +55,7 @@ def recuperar(a):
 
 
 def resumen(a,d,codigo):
-    suficientes=escasos=avisos=regresos=sin_puesto=0
+    suficientes=escasos=avisos=regresos=sin_puesto=relevos=atraidas=0
     fps=[]
     ram_rpt=0
     fallos=0
@@ -97,10 +97,12 @@ def resumen(a,d,codigo):
                         if '[MongeBotin]' in line:
                             carga=re.search(r'Casillas (\d+)/(\d+)',line)
                             if carga and int(carga[2])>0:
-                                if 2*int(carga[1])>=int(carga[2]): suficientes+=1
+                                if 4*int(carga[1])>=int(carga[2]): suficientes+=1
                                 else: escasos+=1
                             elif 'Sin capacidad' in line: escasos+=1
                             else: avisos+=1
+                        relevos+='[MongeRelevo] Origen liberado' in line
+                        atraidas+='[MongeIman] Patrulla en ruta' in line
                         if '[MongeInicio] Regreso aceptado' in line: regresos+=1
                         if '[MongeInicio] Regreso sin puesto' in line: sin_puesto+=1
                     if 'count:' in line:
@@ -157,8 +159,9 @@ def resumen(a,d,codigo):
     for k in ['IA vivas','Patrullas']+sorted(set(picos)-{'IA vivas','Patrullas'}):
         r.append(f"{k}    {picos.get(k,'sin muestras')}")
     r.extend(['','BOTÍN Y REGRESO · registros script',
-              f'IA con al menos el 50 % · {suficientes}   Por debajo · {escasos}' if suficientes+escasos else 'Botín sin muestras',
+              f'IA con al menos el 25 % · {suficientes}   Por debajo · {escasos}' if suficientes+escasos else 'Botín sin muestras',
               f'Avisos de suministros · {avisos}',
+              f'Orígenes liberados tras bajas · {relevos}   Patrullas atraídas a zonas imán · {atraidas}',
               f'Regresos aceptados · {regresos}   Sin puesto seguro · {sin_puesto}'])
     if ram_rpt:
         r.insert(4,'Pico de memoria según RPT · %.2f GiB'%(ram_rpt/1048576))

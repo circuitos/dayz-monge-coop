@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.12   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.13   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -68,7 +68,7 @@ def produccion(w):
     style.configure('TButton',background='#d7e6df',borderwidth=0,padding=(11,8))
     style.map('TButton',background=[('active','#a8d7c5')])
     style.configure('go.TButton',background='#f3bf63')
-    tk.Label(w,text='PRODUCCIÓN     /     SERVIDOR REAL                    CHERNARUS     •     01 — 05',bg='#132e32',fg='#bce5d2',font=('Segoe UI',12,'bold'),pady=16).grid(sticky='ew')
+    tk.Label(w,text='PRODUCCIÓN     /     SERVIDOR REAL                    CHERNARUS     •     LIVONIA',bg='#132e32',fg='#bce5d2',font=('Segoe UI',12,'bold'),pady=16).grid(sticky='ew')
     body=ttk.Frame(w,padding=18)
     body.grid(sticky='nsew',padx=10)
     body.columnconfigure(1,weight=1)
@@ -87,12 +87,14 @@ def produccion(w):
         gear.set(equipo.CUSTOM)
     def edit():
         editor(w,server().m,custom if gear.get()==equipo.CUSTOM else equipo.SETS[gear.get()],accept)
+    mapa=tk.StringVar(value=pf.mapas.CHERNARUS)
     paths=BASE/'rutas.json'
     try:
-        x,y=read(paths) if paths.exists() else detect()
+        x,y,*otro=read(paths) if paths.exists() else detect()
         s.set(x); m.set(y)
+        if otro and otro[0] in pf.mapas.MAPAS: mapa.set(otro[0])
     except Exception: pass
-    def server(): return Server(s.get().strip(),m.get().strip())
+    def server(): return Server(s.get().strip(),m.get().strip(),mapa.get())
     def run(fn):
         try:
             w.config(cursor='watch'); w.update_idletasks()
@@ -112,16 +114,25 @@ def produccion(w):
         if i<2: ttk.Button(body,text='Elegir…',command=lambda v=var:choose(v)).grid(row=i,column=2,sticky='ew')
     ttk.Label(body,text='Solo al crear').grid(row=2,column=2)
     botin=tk.BooleanVar(value=True)
+    iman=tk.BooleanVar(value=True)
     diurno=tk.BooleanVar(value=True)
     campos=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear)
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in campos.items()},custom=custom.copy()))
         if not botin.get(): d['botin']=False
+        if not iman.get(): d['iman']=False
         if not diurno.get(): d['diurno']=False
         return d
     cuentas={}
     def cargar(data):
         data=pf.validar(data)
+        destino=data.get('mapa',pf.mapas.CHERNARUS)
+        if destino!=mapa.get() and proc[0] and proc[0].poll() is None:
+            raise ValueError('Detén el servidor antes de cambiar de mapa.')
+        mapa.set(destino)
+        combo.configure(values=pf.POR_MAPA[destino])
+        barra.previo=destino
+        iman.set(data.get('iman',True))
         botin.set(data.get('botin',True))
         diurno.set(data.get('diurno',True))
         barra.inicio=data.get('inicio')
@@ -134,17 +145,17 @@ def produccion(w):
     def validate():
         a=server()
         a.validate()
-        dump(paths,[str(a.s),str(a.mods[0].parent)])
+        dump(paths,[str(a.s),str(a.mods[0].parent),mapa.get()])
         if (a.d/'ajustes.json').exists():
             cuentas.clear()
             cuentas.update(a.cuentas())
             cargar(a.settings())
-            if a.original.exists(): return 'Perfil instalado · '+level.get()+' · '+pf.resumen(pf.filas(level.get(),barra.ia))
-        return 'Rutas y mods comprobados. '+('Aplica el perfil tras cerrar el servidor.' if a.ai.exists() else 'Arranca para generar la plantilla.' if a.cfg.exists() else 'Elige una clave y prepara el servidor.')
+            if a.original.exists(): return a.terreno.nombre+' · Perfil instalado · '+level.get()+' · '+pf.resumen(pf.filas(level.get(),barra.ia,mapa.get()))
+        return a.terreno.nombre+' · Rutas y mods comprobados. '+('Aplica el perfil tras cerrar el servidor.' if a.ai.exists() else 'Arranca para generar la plantilla.' if a.cfg.exists() else 'Elige una clave y prepara el servidor.')
     def prepare():
         a=server()
         result=a.prepare(pw.get(),close.get(),rain.get(),diurno.get())
-        dump(paths,[str(a.s),str(a.mods[0].parent)])
+        dump(paths,[str(a.s),str(a.mods[0].parent),mapa.get()])
         pw.set('')
         return result
     proc=[None]
@@ -215,10 +226,10 @@ def produccion(w):
         stopped()
         a.owned()
         d=pf.validar(datos())
-        rows=pf.filas(d['level'],d.get('ia'))
+        rows=pf.filas(d['level'],d.get('ia'),d.get('mapa'))
         cambios=pf.diferencias(a.settings(),d)
         if a.mision_pendiente():
-            cambios+='\nAplicar actualizará la misión a 1.12.'
+            cambios+='\nAplicar actualizará la misión a 1.13.'
         if not a.reloj_coincide(diurno.get()):
             if cambios=='Sin diferencias de juego.': cambios=''
             cambios+='\nSe actualizará el reloj de arranque del servidor.'
@@ -235,7 +246,7 @@ def produccion(w):
                 aviso+='Si falta el origen en esta partida, todos reaparecerán cerca de '+d['inicio']['anterior']+'.\n'
         elif a.settings().get('inicio'):
             aviso+='Se retirará el inicio conjunto de init.c.\n'
-        if botin.get() and rows: aviso+='Botín de patrullas en init.c.\n'
+        if rows: aviso+='Relevo de patrullas'+(', zonas imán' if iman.get() else '')+(' y botín' if botin.get() else '')+' en init.c.\n'
         if d.get('jugadores') or a.settings().get('jugadores'):
             aviso+='Se actualizará init.c para nuevas vidas. Revisa las plazas.\n'
         if opciones.confirmar(w,aviso,cambios):
@@ -264,15 +275,29 @@ def produccion(w):
     buttons(3,[('1   Comprobar',validate),('2   Preparar',prepare),('Arrancar',start),('Parar / reiniciar · conservar partida',parar),('Actividad IA',contadores)])
     herramientas=ttk.Frame(body)
     herramientas.grid(row=4,columnspan=3,sticky='ew',pady=4)
-    barra=opciones.Barra(w,herramientas,level,datos,cargar,info,True,server)
-    row(5,'Patrullas')
-    combo=ttk.Combobox(body,textvariable=level,values=pf.NIVELES,state='readonly',width=29)
-    combo.grid(row=5,column=1,sticky='w')
+    barra=opciones.Barra(w,herramientas,level,datos,cargar,info,True,server,mapa)
+    row(5,'Mapa y patrullas')
+    terrenos=ttk.Frame(body)
+    terrenos.grid(row=5,column=1,sticky='w')
+    elegir_mapa=ttk.Combobox(terrenos,textvariable=mapa,values=list(pf.mapas.MAPAS),state='readonly',width=11)
+    elegir_mapa.pack(side='left')
+    combo=ttk.Combobox(terrenos,textvariable=level,values=pf.POR_MAPA[mapa.get()],state='readonly',width=27)
+    combo.pack(side='left',padx=6)
+    def cambiar_mapa(ev=None):
+        if proc[0] and proc[0].poll() is None:
+            mapa.set(barra.previo)
+            messagebox.showwarning('Servidor activo','Detén el servidor antes de cambiar de mapa.',parent=w)
+            return
+        if barra.cambiar_mapa(combo): run(validate)
+    elegir_mapa.bind('<<ComboboxSelected>>',cambiar_mapa)
     combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
     ttk.Button(body,text='Aparición humana…',command=lambda:run(lambda:barra.apariciones(close))).grid(row=6,column=1,sticky='w')
-    ttk.Checkbutton(body,text='Lluvia reducida',variable=rain).grid(row=7,column=1,sticky='w')
+    casillas=ttk.Frame(body)
+    casillas.grid(row=7,column=1,sticky='w')
+    ttk.Checkbutton(casillas,text='Lluvia reducida',variable=rain).pack(side='left')
+    ttk.Checkbutton(casillas,text='Zonas imán de combate',variable=iman).pack(side='left',padx=10)
     ttk.Button(body,text='3   Aplicar',command=lambda:run(apply)).grid(row=5,column=2,rowspan=3,sticky='ew')
-    ttk.Checkbutton(body,text='Botín IA ≥ 50 %',variable=botin).grid(row=7,column=0,sticky='w')
+    ttk.Checkbutton(body,text='Botín IA 25–32 %',variable=botin).grid(row=7,column=0,sticky='w')
     row(8,'Equipo común')
     ttk.Combobox(body,textvariable=gear,values=list(equipo.SETS)+[equipo.CUSTOM],state='readonly',width=22).grid(row=8,column=1,sticky='w')
     ttk.Button(body,text='Personalizar…',command=lambda:run(edit)).grid(row=8,column=1,sticky='e')
@@ -370,7 +395,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.12   /   Desarrollo')
+    root.title('MongeCo-op 1.13   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

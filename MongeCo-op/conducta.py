@@ -50,7 +50,7 @@ def modelo(rol,dificultad='Normal'):
     fijo=rol=='Francotirador'
     c=dict(rol=rol,ThreatDistanceLimit=amenaza,NoiseInvestigationDistanceLimit=ruido,
            MaxFlankingDistance=flanco,Formation=form,FormationScale=escala,FormationLooseness=disp,
-           Speed=vel,UnderThreatSpeed=reac,DefaultStance=postura,EnableFlankingOutsideCombat='Heredar',
+           Speed=vel,UnderThreatSpeed=reac,DefaultStance=postura,EnableFlankingOutsideCombat='Heredar' if fijo else 'Activar',
            DamageMultiplier=1,DamageReceivedMultiplier=1,HeadshotResistance=0,
            SniperProneDistanceThreshold=150 if fijo else 0,DefaultLookAngle=0,
            puesto='Mantener posición' if fijo else 'Según ruta')
@@ -239,7 +239,7 @@ def editor(parent,faccion,actual,precision,saqueo,aceptar):
     for k,v in zip(('precisionMin','precisionMax','saqueo'),(*precision,saqueo)):
         valores[k].set(traduccion.get(v,v))
     ttk.Label(f,text='Amenaza y ruido son límites, no detecciones garantizadas. Mantener posición fija la velocidad habitual. '
-              'Heredar respeta el flanqueo global. Resistencia 0 conserva el daño normal. Tiro tumbado 0 desactiva el umbral. '
+              'Flanquear sin combate viene activado. Heredar usa el valor global de Expansion. Resistencia 0 conserva el daño normal. Tiro tumbado 0 desactiva el umbral. '
               'ALL permite saqueo amplio. DEFAULT prioriza armas. NONE lo desactiva.',wraplength=675).grid(row=14,columnspan=4,sticky='w',pady=6)
     def cerrar():
         top.destroy()

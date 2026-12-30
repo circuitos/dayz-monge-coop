@@ -46,8 +46,12 @@ class Pruebas(unittest.TestCase):
         carpeta=a.profile/'ExpansionMod/Loadouts'
         m.dump(carpeta/'PoliceLoadout.json',dict(simulado=True))
         m.dump(carpeta/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
+        m.dump(carpeta/'EastLoadout.json',dict(simulado=True))
         for path in pf.BIB.glob('*.json'):
             d=pf.importar(path)
+            if d.get('mapa'):
+                with self.assertRaises(ValueError): a.apply(**d)
+                continue
             a.apply(**d)
             self.assertEqual(pf.diferencias(a.settings(),d),'Sin diferencias de juego.')
             instalado=m.read(a.ai)
@@ -326,7 +330,7 @@ class Pruebas(unittest.TestCase):
         self.assertIn('Lobo Solitario',simulador.simular(d)['Resumen'])
         a.apply(**d,cuentas=cuentas)
         texto=mision.read_text(encoding='utf8')
-        for x in [*cuentas.values(),'SVD','FNX45','PSO11Optic','AK_Suppressor','ImprovisedSuppressor','GPSReceiver','Honey','TaloonBag_Green']:
+        for x in [*cuentas.values(),'SVD','FNX45','PSO11Optic','AK_Suppressor','ImprovisedSuppressor','GPSReceiver','Honey','TaloonBag_Green','"Compass"']:
             self.assertIn(x,texto)
         self.assertEqual(texto.count('"Mag_SVD_10Rnd"'),3)
         self.assertEqual(texto.count('"Ammo_45ACP", false, 25'),2)
@@ -343,6 +347,8 @@ class Pruebas(unittest.TestCase):
         self.assertNotIn('AK_Suppressor',texto)
         self.assertEqual(texto.count('void MongeCargar'),1)
         a.apply('Equilibrado',True,True,gear='Cazador',botin=False)
+        self.assertNotIn('MongeKit',mision.read_text('utf8'))
+        a.apply('A medida',True,True,gear='Cazador',ia=[])
         self.assertEqual(mision.read_bytes(),original)
         self.assertEqual(a.cuentas(),cuentas)
         self.assertEqual(m.read(a.m/'cfggameplay.json')['PlayerData']['spawnGearPresetFiles'],['MongeEquipo.json'])
@@ -440,7 +446,7 @@ class Pruebas(unittest.TestCase):
                     self.assertLessEqual(math.dist(pf.NWAF,(x,z)),pf.RADIO)
                     self.assertTrue(all(math.dist((x,z),q)>=300 for q in puntos))
                     puntos.add((x,z))
-            self.assertEqual(len(puntos),28)
+            self.assertEqual(len(puntos),34)
             pts=mapa.candidatos(rows,obj,edif)
             self.assertEqual(mapa.en_rango((13000,4000),rows,pts),0)
             malla=[(x,z) for x in range(2050,7051,100) for z in range(7800,12801,100)
@@ -450,6 +456,180 @@ class Pruebas(unittest.TestCase):
             for pt in pf.inicio.centros(pf.importar(pf.BASE/'Ejemplos/Duo-Perimetro.json')['inicio']):
                 self.assertGreaterEqual(mapa.en_rango(pt,rows,pts),6)
                 self.assertEqual(mapa.riesgo(pt,150,rows,pts),1)
+
+    def test_ritmo_y_flanqueo(self):
+        import perfiles as pf,conducta,mapa
+        for nivel in [*pf.NIVELES,pf.DENSA,pf.SWAROG]:
+            filas=pf.filas(nivel)
+            nombre='Livonia' if nivel in (pf.DENSA,pf.SWAROG) else None
+            for r in filas:
+                fijo=r['faccion']==pf.SNIPER_ROLE
+                self.assertLessEqual(r['espera'],45)
+                self.assertLessEqual(r['reaparicion'],180 if fijo else 45)
+            obj,_,_=mapa.fuentes(mapa=nombre)
+            for p in pf.patrullas(obj,nivel,mapa=nombre)['Patrols']:
+                self.assertEqual(p['EnableFlankingOutsideCombat'],-1 if p['Behaviour']=='HALT' and p['NumberOfAIMax']==1 else 1)
+        ruidos={r['conducta']['NoiseInvestigationDistanceLimit'] for r in pf.filas(pf.PERIMETRO) if r['faccion'] in ('West','East','Raiders','Mercenaries')}
+        self.assertEqual(ruidos,{800})
+
+    def test_script_patrullas(self):
+        import re
+        codigo=(ROOT/'MongeCo-op/botin.c').read_text('utf8')
+        self.assertEqual(codigo.count('{'),codigo.count('}'))
+        self.assertEqual(codigo.count('('),codigo.count(')'))
+        # Enforce comparte el ámbito de los bucles de una función. Se evita repetir nombres.
+        for cuerpo in re.split(r'\n    (?=[A-Za-z].*\)\n    \{)',codigo)[1:]:
+            nombres=re.findall(r'\b(?:int|float|bool|vector|string|eAIBase|eAIGroup|EntityAI|ItemBase|Man) ([a-zA-Z_]+)\s*(?:=|;|:)',cuerpo)
+            self.assertEqual(len(nombres),len(set(nombres)),nombres)
+        relevo=codigo[codigo.index('void MongeRelevo'):codigo.index('void MongeLimpiar')]
+        self.assertIn('grupo.Count() > 0',relevo)
+        self.assertNotIn('ObjectDelete',relevo)
+
+    @unittest.skipUnless((CE.parent/'dayzOffline.enoch/init.c').is_file(),'Requiere dayzOffline.enoch junto a Chernarus')
+    def test_livonia(self):
+        import perfiles as pf,mapa,mapas,math,json,jugadores as j,inicio,xml.etree.ElementTree as ET
+        import informes,simulador
+        LV=CE.parent/'dayzOffline.enoch'
+        ch=self.a
+        a=m.Server(ch.s,ch.mods[0].parent,'Livonia')
+        with self.assertRaises(ValueError): a.validate()
+        a.src.mkdir(parents=True)
+        for f in ('init.c','cfgweather.xml','cfgplayerspawnpoints.xml','cfggameplay.json'):
+            m.shutil.copyfile(LV/f,a.src/f)
+        antes={p:p.read_bytes() for raiz in (ch.m,ch.d) for p in raiz.rglob('*') if p.is_file()}
+        ids={k:str(76561197960265729+i) for i,k in enumerate(j.PLAZAS[:2])}
+        m.dump(ch.d/'identidades.json',ids)
+        a.prepare(m.secrets.token_hex(12),True,True)
+        (ch.d/'identidades.json').unlink()
+        self.assertEqual(a.cuentas(),ids)
+        cfg=a.cfg.read_text('utf8')
+        self.assertIn('template = "MongeCo-op.enoch"',cfg)
+        self.assertTrue(a.reloj_coincide(True))
+        self.assertIn('2011/07/17/09/00',cfg)
+        self.assertEqual((a.settings()['mapa'],a.settings()['level']),('Livonia',pf.DENSA))
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(LV/'db/types.xml',a.m/'db/types.xml')
+        obj,edif,_=mapa.fuentes(mapa='Livonia')
+        a.ai.parent.mkdir(parents=True)
+        m.dump(a.ai,obj)
+        folder=a.profile/'ExpansionMod/Loadouts'
+        folder.mkdir(parents=True)
+        for kit in ('Survivor','Bandit','East','Police'): m.dump(folder/(kit+'Loadout.json'),dict(simulado=True))
+        m.dump(folder/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
+        d=pf.importar(pf.BASE/'Ejemplos/Duo-Livonia.json')
+        self.assertIn('Swarog',simulador.simular(d)['Resumen'])
+        a.apply(**d,cuentas=ids)
+        codigo=(a.m/'init.c').read_text('utf8')
+        self.assertNotIn('15360',codigo)
+        self.assertIn('p[0] > 12795',codigo)
+        self.assertIn('Vector(5030, 0, 2135)',codigo)
+        self.assertEqual(a.settings(),d)
+        self.assertFalse(a.mision_pendiente())
+        with self.assertRaises(ValueError): ch.apply(**d,cuentas=ids)
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
+        for mal in (dict(d,level=pf.ACTIVO),dict(d,mapa='Sakhal'),dict(d,mapa=[]),dict(d,level=pf.PERIMETRO)):
+            with self.assertRaises(ValueError): pf.validar(mal)
+        with self.assertRaises(ValueError): pf.filas(pf.LIBRE,[dict(pf.fila('Raiders'),puntos=[[13000,50]])],'Livonia')
+        for nivel in [n for n in pf.POR_MAPA['Livonia']]:
+            a.apply(nivel,True,True,mapa='Livonia')
+        with patch('motor.subprocess.Popen') as launch:
+            a.start()
+            self.assertIn('-profiles=MongeCo-op-Livonia/Perfil',launch.call_args[0][0])
+        (a.m/'storage_1').mkdir()
+        (a.m/'storage_1/players.db').write_bytes(b'livonia')
+        copia=a.nueva_partida()
+        a.restore(copia)
+        self.assertTrue((a.m/'storage_1/players.db').exists())
+        self.assertNotEqual(informes.carpeta(a),informes.carpeta(ch))
+        self.assertEqual(antes,{p:p.read_bytes() for raiz in (ch.m,ch.d) for p in raiz.rglob('*') if p.is_file()})
+        # Geometría contra los datos oficiales y las áreas contaminadas fijas.
+        t=mapas.terreno('Livonia')
+        eventos={(round(float(p.get('x'))),round(float(p.get('z')))) for p in ET.parse(LV/'cfgeventspawns.xml').iter('pos') if p.get('x')}
+        edificios={(round(float(p.get('pos').split()[0])),round(float(p.get('pos').split()[2]))) for p in ET.parse(LV/'mapgrouppos.xml').getroot()}
+        gas=[tuple(map(float,x)) for x in m.re.findall(r'"Pos":\s*\[\s*([\d.]+),\s*[\d.-]+,\s*([\d.]+)\s*\],\s*"Radius":\s*([\d.]+)',(LV/'cfgEffectArea.json').read_text())]
+        self.assertEqual(len(gas),8)
+        limpio=lambda p,margen:all(math.dist(p,g[:2])>g[2]+margen for g in gas)
+        for nivel in (pf.DENSA,pf.SWAROG):
+            for r in pf.filas(nivel):
+                for p in map(tuple,r['puntos']):
+                    self.assertIn(p,eventos)
+                    self.assertTrue(limpio(p,50),p)
+                    if nivel==pf.SWAROG: self.assertLessEqual(math.dist(p,t.foco),pf.RADIO)
+        for v in t.catalogo.values():
+            self.assertIn(tuple(v['centro']),edificios)
+            self.assertTrue(limpio(v['centro'],150))
+        for p in t.imanes(): self.assertTrue(limpio(p,200),p)
+        rows=pf.filas(pf.SWAROG)
+        pts=[r['puntos'] for r in rows]
+        malla=[(x,z) for x in range(2850,7851,100) for z in range(500,5501,100) if math.dist((x,z),t.foco)<=pf.RADIO]
+        self.assertGreater(min(mapa.en_rango(q,rows,pts) for q in malla),0)
+        for p in inicio.centros(d['inicio'],'Livonia'):
+            self.assertEqual(mapa.riesgo(p,150,rows,pts),1)
+            self.assertGreaterEqual(mapa.en_rango(p,rows,pts),5)
+
+    @ventana
+    def test_livonia_interfaz(self):
+        import tkinter as tk,simulador,mapa,perfiles as pf
+        from pruebas_modos import widgets
+        root=tk.Tk()
+        self.addCleanup(root.destroy)
+        errores=[]
+        root.report_callback_exception=lambda t,v,tb:errores.append(v)
+        with patch('tkinter.messagebox.showerror') as error:
+            simulador.panel(root,None,None)
+            combos=[w for w in widgets(root) if w.winfo_class()=='TCombobox']
+            c=next(x for x in combos if 'Livonia' in x.cget('values'))
+            c.set('Livonia')
+            c.event_generate('<<ComboboxSelected>>')
+            root.update()
+            nivel=next(x for x in combos if pf.DENSA in x.cget('values'))
+            self.assertNotIn(pf.ACTIVO,nivel.cget('values'))
+            nivel.set(pf.SWAROG)
+            next(b for b in widgets(root) if b.winfo_class()=='TButton' and b.cget('text')=='Simular').invoke()
+            texto=next(w for w in widgets(root) if w.winfo_class()=='Text').get('1.0','end')
+            self.assertIn('Livonia · Perímetro de Swarog',texto)
+            error.assert_not_called()
+        v=mapa.Mapa(root,pf.filas(pf.SWAROG),None,mapa='Livonia')
+        root.update()
+        self.assertEqual(mapa.metros(*mapa.pixel([5030,2135],v.size,v.lado),v.size,v.lado),[5030,2135])
+        self.assertTrue(v.cv.find_withtag('sector'))
+        self.assertIn('Livonia',v.top.title())
+        v.top.destroy()
+        self.assertFalse(errores,errores)
+
+    @ventana
+    def test_produccion_cambia_mapa(self):
+        import tkinter as tk,perfiles as pf
+        from pruebas_modos import widgets
+        ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        errores=[]
+        root.report_callback_exception=lambda t,v,tb:errores.append(v)
+        rutas=self.a.s/'rutas.json'
+        m.dump(rutas,[str(self.a.s),str(self.a.mods[0].parent)])
+        with patch.dict(ui['main'].__globals__,BASE=self.a.s),patch('tkinter.messagebox.showerror') as error,patch('tkinter.messagebox.askyesno',return_value=True):
+            win=tk.Toplevel(root)
+            ui['produccion'](win)
+            root.update()
+            combos=[w for w in widgets(win) if w.winfo_class()=='TCombobox']
+            mapa=next(c for c in combos if 'Livonia' in c.cget('values'))
+            nivel=next(c for c in combos if pf.PERIMETRO in c.cget('values'))
+            self.assertEqual((mapa.get(),nivel.get()),('Chernarus','Equilibrado'))
+            nivel.set(pf.PERIMETRO)
+            mapa.set('Livonia')
+            mapa.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertEqual(nivel.get(),pf.DENSA)
+            self.assertIn('dayzOffline.enoch',error.call_args[0][1])
+            self.assertEqual(m.read(rutas)[2:],['Chernarus'])
+            mapa.set('Chernarus')
+            mapa.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertEqual(nivel.get(),'Equilibrado')
+            next(b for b in widgets(win) if b.winfo_class()=='TButton' and b.cget('text')=='Volver a Desarrollo').invoke()
+        self.assertFalse(errores,errores)
 
     def test_duo_perimetro(self):
         import perfiles as pf,jugadores as j
@@ -464,7 +644,7 @@ class Pruebas(unittest.TestCase):
         m.dump(folder/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
         ids={k:str(76561197960265729+i) for i,k in enumerate(j.PLAZAS[:2])}
         a.apply(**d,cuentas=ids)
-        self.assertEqual(len(m.read(a.ai)['Patrols']),28)
+        self.assertEqual(len(m.read(a.ai)['Patrols']),34)
         self.assertTrue(a.reloj_coincide(True))
         self.assertEqual(a.settings(),d)
         self.assertFalse((a.profile/pf.inicio.MARCA).exists())
@@ -626,20 +806,27 @@ class Pruebas(unittest.TestCase):
         a.apply('Equilibrado',True,True)
         self.assertFalse(a.mision_pendiente())
         for p in m.read(a.ai)['Patrols']:
-            self.assertTrue(p['Name'].startswith('Monge112_') and p['CanBeLooted']==1)
+            self.assertTrue(p['Name'].startswith('Monge113_') and p['CanBeLooted']==1)
         a.apply('Equilibrado',True,True)
         codigo=path.read_text('utf8')
         self.assertEqual(codigo.count('void MongePatrullas()'),1)
-        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','GetItemSize','RandomIntInclusive(50, 65)','m_MongeRevisados.Find(bot)','bebida.RemoveAllAgents','lote >= 4'):
+        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','GetItemSize','RandomIntInclusive(25, 32)','m_MongeRevisados.Find(bot)','bebida.RemoveAllAgents','lote >= 4'):
             self.assertIn(t,codigo)
-        clases=set(re.findall(r'"([A-Za-z0-9_]+)"',(pf.BASE/'botin.c').read_text('utf8')))-{'Back','Monge112_'}
+        clases=set(re.findall(r'"([A-Za-z0-9_]+)"',(pf.BASE/'botin.c').read_text('utf8')))-{'Back','Monge113_'}
         self.assertGreater(len(clases),30)
         self.assertFalse(clases-set(e.catalog(CE)))
-        a.apply('Equilibrado',True,True,botin=False)
-        self.assertEqual(path.read_bytes(),base)
+        self.assertIn('bool botin = true;',codigo)
+        self.assertNotIn('@',codigo)
+        a.apply('Equilibrado',True,True,botin=False,iman=False)
+        codigo=path.read_text('utf8')
+        self.assertIn('bool botin = false;',codigo)
+        self.assertIn('RemoveDeceased(primero)',codigo)
+        self.assertNotIn('m_MongeImanes.Insert(',codigo)
         ruta=a.s/'opcion.json'
         pf.exportar(ruta,a.settings())
         self.assertFalse(pf.importar(ruta)['botin'])
+        self.assertFalse(pf.importar(ruta)['iman'])
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,iman=1)
         with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,botin=1)
         a.apply(**pf.importar(pf.BASE/'Configuraciones/Sin-patrullas.json'))
         self.assertEqual(path.read_bytes(),base)
@@ -648,10 +835,10 @@ class Pruebas(unittest.TestCase):
         import informes
         a=self.a
         d=informes.preparar(a)
-        datos='[MongeBotin] Casillas 12/24\n[MongeBotin] Casillas 12/25\n[MongeBotin] Sin capacidad\n[MongeBotin] Sin hueco para agua\n[MongeInicio] Regreso aceptado\n[MongeInicio] Regreso sin puesto\n'
+        datos='[MongeBotin] Casillas 6/24\n[MongeBotin] Casillas 6/25\n[MongeBotin] Sin capacidad\n[MongeBotin] Sin hueco para agua\n[MongeInicio] Regreso aceptado\n[MongeInicio] Regreso sin puesto\n[MongeRelevo] Origen liberado con bajas 2\n[MongeIman] Patrulla en ruta hacia X 1 Z 2\n'
         for f in ('script_1.log','sesion.RPT'): (a.profile/f).write_text(datos,encoding='utf8')
         t=informes.resumen(a,d,0)
-        for valor in ('50 % · 1','Por debajo · 2','Avisos de suministros · 1','Regresos aceptados · 1','Sin puesto seguro · 1'):
+        for valor in ('25 % · 1','tras bajas · 1','zonas imán · 1','Por debajo · 2','Avisos de suministros · 1','Regresos aceptados · 1','Sin puesto seguro · 1'):
             self.assertIn(valor,t)
 
     def test_inicio_mundo(self):
@@ -684,7 +871,7 @@ class Pruebas(unittest.TestCase):
         a.restore(copia)
         self.assertFalse(marca.exists())
         self.assertEqual((mundo/'players.db').read_bytes(),b'prueba')
-        a.apply('Equilibrado',True,True,botin=False)
+        a.apply('A medida',True,True,ia=[])
         self.assertEqual((a.m/'init.c').read_bytes(),base)
 
     def test_inicio_fallo(self):
@@ -769,7 +956,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(resultado,pf.patrullas(muestra,pf.LIBRE,filas))
         for p in resultado['Patrols']:
             self.assertEqual((p['HeadshotResistance'],p['DamageMultiplier'],p['DamageReceivedMultiplier']),(0,1,1))
-            self.assertEqual(p['EnableFlankingOutsideCombat'],-1)
+            self.assertEqual(p['EnableFlankingOutsideCombat'],-1 if p['Behaviour']=='HALT' and p['NumberOfAIMax']==1 else 1)
             if p['Faction']=='Guards':
                 self.assertEqual((p['Behaviour'],p['Speed'],p['Loadout']),('HALT','STATIC','PoliceLoadout'))
             if p['Loadout']==pf.SNIPER_LOADOUT:

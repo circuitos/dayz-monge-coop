@@ -34,9 +34,9 @@ def catalogo():
                    for lista in grupo.values() for nombre in lista.split()})
 
 
-def plantilla():
+def plantilla(mapa=None):
     from mapa import fuentes
-    return fuentes()[0]
+    return fuentes(mapa=mapa)[0]
 
 
 def cubierto(pt,rows,puntos):
@@ -45,25 +45,27 @@ def cubierto(pt,rows,puntos):
                for p in pts)
 
 
-def cobertura(rows,puntos):
+def cobertura(rows,puntos,mapa=None):
     return {nombre:cubierto(lugar['centro'],rows,puntos)
-            for nombre,lugar in pf.inicio.CATALOGO.items()}
+            for nombre,lugar in pf.mapas.terreno(mapa).catalogo.items()}
 
 
 def simular(datos):
     datos=pf.validar(datos)
+    nombre_mapa=datos.get('mapa')
+    terreno=pf.mapas.terreno(nombre_mapa)
     d, n = datos['day'], datos['night']
     try:
         d, n = (float(str(x).replace(',', '.')) for x in (d,n))
     except ValueError:
         raise ValueError('Usa números entre 0,1 y 64 en los dos multiplicadores.')
     archivos = ajustar_partida(RELOJ, dict(version=123, PlayerData={}), d, n,
-                               equipo.VANILLA if datos.get('jugadores') else datos['gear'], datos['custom'],diurno=datos.get('diurno',True))
+                               equipo.VANILLA if datos.get('jugadores') else datos['gear'], datos['custom'],diurno=datos.get('diurno',True),manana=terreno.manana)
     mundo = ajustar_mundo({'cfgplayerspawnpoints.xml':SPAWN, 'cfgweather.xml':CLIMA},
                           datos['close'], datos['rain'])
-    muestra=plantilla()
-    if datos['level'] in (pf.LIBRE,pf.ia19.VIVO,pf.ACTIVO):
-        rows=pf.filas(datos['level'],datos.get('ia'))
+    muestra=plantilla(nombre_mapa)
+    if datos['level'] in (pf.LIBRE,pf.ia19.VIVO,pf.ACTIVO,pf.DENSA):
+        rows=pf.filas(datos['level'],datos.get('ia'),nombre_mapa)
         errantes=sum(r['grupos'] for r in rows if r['ruta']=='ROAMING')
         locales=sum(r['ruta']=='ROAMING_LOCAL' for r in rows)
         check(errantes<=200,'El simulador admite hasta 200 patrullas errantes.')
@@ -73,7 +75,7 @@ def simular(datos):
             muestra['Patrols'].append(dict(Behaviour='ROAMING',Waypoints=[[100*i,0,100]],LoadBalancingCategory='Survivor'))
         for i in range(tipos,locales):
             muestra['Patrols'].append(dict(Behaviour='ROAMING_LOCAL',ObjectClassName='Land_Mil_Ejemplo'+str(i),LoadBalancingCategory='MilitaryRoaming'))
-    ia = patrols(muestra,datos['level'],datos.get('ia'),botin=datos.get('botin',True))
+    ia = patrols(muestra,datos['level'],datos.get('ia'),botin=datos.get('botin',True),mapa=nombre_mapa)
     archivos['AIPatrolSettings.json'] = ia
     topes = {k:v[0]['MaxPatrols'] for k,v in ia['LoadBalancingCategories'].items()}
     grupos = topes.pop('Global')
@@ -91,8 +93,9 @@ def simular(datos):
     if wx.get('enable')=='1':
         clima = 'umbral ' + wx.find('rain/thresholds').get('min') + ' · máximo ' + wx.find('rain/limits').get('max')
     resumen = [
-        datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'))), '', *filas, '',
-        'Botín IA · '+('objetivo 50–65 %' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
+        terreno.nombre+' · '+datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'),nombre_mapa)), '', *filas, '',
+        'Botín IA · '+('objetivo 25–32 %, con una reserva de munición por arma' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
+        'Zonas imán · '+(f"{len(terreno.imanes(datos['level'] in pf.GUERRAS))} puntos, atraen patrullas ociosas a menos de 2,5 km" if datos.get('iman',True) and ia['Patrols'] else 'sin atracción'),
         'Arranque · '+('09:00 en cada arranque' if datos.get('diurno',True) else 'Hora persistente'),
         f"Día ×{d:g}  ·  Noche ×{d*n:g}",
         f"En 10 min reales avanzan {d*10:g} min de día o {d*n*10:g} min de noche.",
@@ -101,28 +104,28 @@ def simular(datos):
         f" · {sp.findtext('group_params/lifetime')} s por grupo · "
         f"{sp.findtext('spawn_params/min_dist_player')}–{sp.findtext('spawn_params/max_dist_player')} m orientativos",
         '']
-    if datos['level'] in (pf.ia19.VIVO,pf.ACTIVO):
+    if datos['level'] in (pf.ia19.VIVO,pf.ACTIVO,pf.DENSA):
         import mapa
-        obj,edificios,_=mapa.fuentes()
-        puntos=mapa.candidatos(rows,obj,edificios)
-        alcance=cobertura(rows,puntos)
+        obj,edificios,_=mapa.fuentes(mapa=nombre_mapa)
+        puntos=mapa.candidatos(rows,obj,edificios,nombre_mapa)
+        alcance=cobertura(rows,puntos,nombre_mapa)
         def cubiertos(muestra):
             return sum(cubierto(pt,rows,puntos) for pt in muestra)
-        rejilla=[(x,z) for x in range(2500,12001,500) for z in range(4500,13501,500)]
+        rejilla=terreno.rejilla
         costa=[(p[0],p[2]) for g in obj['Patrols'] if g['Behaviour']=='ROAMING' for p in g['Waypoints']]
         resumen.extend([f'Cobertura errante · {sum(alcance.values())}/{len(alcance)} centros del catálogo',
-            f'Malla interior · {cubiertos(rejilla)}/{len(rejilla)}    Costa · {cubiertos(costa)}/{len(costa)}',
+            f'Malla interior · {cubiertos(rejilla)}/{len(rejilla)}    Nacimientos nativos · {cubiertos(costa)}/{len(costa)}',
             'Solo geometría de civiles y bandidos. Puede haber cupos ocupados, bajas o descartes por probabilidad.',
             'Sin cobertura estimada · '+(', '.join(k for k,v in alcance.items() if not v) or 'ninguno'),''])
-    if datos['level'] in pf.GUERRA:
+    if datos['level'] in pf.GUERRAS:
         import mapa
-        rows=pf.filas(datos['level'])
+        rows=pf.filas(datos['level'],None,nombre_mapa)
         pts=[r['puntos'] for r in rows]
-        resumen.extend(['NWAF · orígenes en 2,5 km. La IA puede salir en combate o al desplazarse.',
-                        'Fuera del sector habrá poca actividad. Usa el ejemplo Duo-Perimetro para empezar cerca.'])
+        resumen.extend([terreno.sector+' · orígenes en 2,5 km. La IA puede salir en combate o al desplazarse.',
+                        'Fuera del sector habrá poca actividad. Usa el ejemplo '+('Duo-Livonia' if nombre_mapa else 'Duo-Perimetro')+' para empezar cerca.'])
         config=datos.get('inicio',{})
-        destinos=pf.inicio.centros(config) if config.get('modo')==pf.inicio.MODOS[3] else []
-        for punto in [pf.NWAF]+destinos:
+        destinos=pf.inicio.centros(config,nombre_mapa) if config.get('modo')==pf.inicio.MODOS[3] else []
+        for punto in [terreno.foco]+destinos:
             n=mapa.en_rango(punto,rows,pts)
             aviso=' · posible amenaza' if mapa.riesgo(punto,config.get('radio',0),rows,pts)==2 else ''
             resumen.append(f'X {punto[0]} Z {punto[1]} · {n} orígenes en rango antes de cupos y esperas'+aviso)
@@ -136,7 +139,7 @@ def simular(datos):
     if 'vision' in datos:
         archivos['AISettings · solo cambios']={pf.ia19.NOCHE:datos['vision']}
         resumen.append('Visión nocturna global · 0 / 1 · %d / %d m'%(datos['vision']['0'],datos['vision']['1']))
-    for i,r in enumerate(pf.filas(datos['level'],datos.get('ia')),1):
+    for i,r in enumerate(pf.filas(datos['level'],datos.get('ia'),nombre_mapa),1):
         if 'conducta' in r: resumen.append(f"Grupo {i} · "+pf.ia19.ver(r))
     resumen.extend(['','Equipo · '+datos['gear']])
     prendas = datos['custom'] if datos['gear']==equipo.CUSTOM else equipo.SETS[datos['gear']]
@@ -224,12 +227,17 @@ def panel(root, editor, cambiar):
         estado.set('Cambios pendientes de simular')
 
     botin=tk.BooleanVar(value=True)
+    iman=tk.BooleanVar(value=True)
+    mapa=tk.StringVar(value=pf.mapas.CHERNARUS)
+    iman.trace_add('write',pendiente)
+    mapa.trace_add('write',pendiente)
     diurno=tk.BooleanVar(value=True)
     botin.trace_add('write',pendiente)
     diurno.trace_add('write',pendiente)
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in variables.items()},custom=custom.copy()))
         if not botin.get(): d['botin']=False
+        if not iman.get(): d['iman']=False
         if not diurno.get(): d['diurno']=False
         return d
 
@@ -250,6 +258,9 @@ def panel(root, editor, cambiar):
 
     def cargar(data):
         botin.set(data.get('botin',True))
+        iman.set(data.get('iman',True))
+        mapa.set(data.get('mapa',pf.mapas.CHERNARUS))
+        niveles.configure(values=pf.POR_MAPA[mapa.get()])
         diurno.set(data.get('diurno',True))
         barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
@@ -281,12 +292,17 @@ def panel(root, editor, cambiar):
         ttk.Button(izq,text=titulo,command=lambda:ejecutar(fn)).pack(fill='x',pady=2)
 
     selector.bind('<<ComboboxSelected>>',ver)
+    ttk.Label(izq,text='Mapa').pack(anchor='w')
+    mapas_=ttk.Combobox(izq,textvariable=mapa,values=list(pf.mapas.MAPAS),state='readonly')
+    mapas_.pack(fill='x')
+    mapas_.bind('<<ComboboxSelected>>',lambda ev:barra.cambiar_mapa(niveles))
     for k,titulo,opciones in [('level','Patrullas',pf.NIVELES),
                              ('gear','Equipo común',list(equipo.SETS)+[equipo.CUSTOM])]:
         ttk.Label(izq,text=titulo).pack(anchor='w')
         combo=ttk.Combobox(izq,textvariable=variables[k],values=opciones,state='readonly')
         combo.pack(fill='x')
         if k=='level':
+            niveles=combo
             combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
     boton('Personalizar equipo…',editar)
     boton('Por jugador…',lambda:jugadores.editor(root,barra,editor))
@@ -297,7 +313,8 @@ def panel(root, editor, cambiar):
         fila.pack(fill='x',pady=2)
         ttk.Label(fila,text=titulo).pack(side='left')
         ttk.Entry(fila,textvariable=variables[k],width=7).pack(side='right')
-    ttk.Checkbutton(izq,text='Botín IA ≥ 50 %',variable=botin).pack(anchor='w')
+    ttk.Checkbutton(izq,text='Botín IA 25–32 %',variable=botin).pack(anchor='w')
+    ttk.Checkbutton(izq,text='Zonas imán de combate',variable=iman).pack(anchor='w')
     ttk.Checkbutton(izq,text='Arrancar a las 09:00',variable=diurno).pack(anchor='w')
     boton('Simular',probar)
     boton('Guardar ensayo',guardar_actual)
@@ -308,7 +325,7 @@ def panel(root, editor, cambiar):
     boton('Valores iniciales',lambda:cargar(INICIO))
     herramientas=ttk.Frame(root,padding=4)
     herramientas.grid(sticky='ew')
-    barra=Barra(root,herramientas,variables['level'],datos,cargar,estado)
+    barra=Barra(root,herramientas,variables['level'],datos,cargar,estado,mapa=mapa)
     barra.pendiente=pendiente
     tk.Label(root,textvariable=estado,fg='#bce5d2',bg='#132e32',pady=8,wraplength=730).grid(sticky='ew')
     for var in variables.values(): var.trace_add('write',pendiente)

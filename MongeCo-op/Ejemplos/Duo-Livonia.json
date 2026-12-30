@@ -1,0 +1,37 @@
+{
+  "formato": "MongeCo-op/1.13",
+  "partida": {
+    "level": "Perímetro de Swarog",
+    "day": "4.0",
+    "night": "2.0",
+    "gear": "Vanilla",
+    "close": false,
+    "rain": true,
+    "custom": {},
+    "inicio": {
+      "modo": "Conjunta en ubicación",
+      "distancia": 9,
+      "ventana": 300,
+      "radio": 150,
+      "lugares": [
+        "Norte de Nadbór",
+        "Este de Nadbór",
+        "Oeste de Nadbór",
+        "Este de Swarog",
+        "Suroeste de Swarog"
+      ],
+      "puntos": []
+    },
+    "jugadores": {
+      "Invitado 1": {
+        "gear": "Alex Lobo Solitario · VSD",
+        "custom": {}
+      },
+      "Anfitrión": {
+        "gear": "Black Ops Claux",
+        "custom": {}
+      }
+    },
+    "mapa": "Livonia"
+  }
+}
