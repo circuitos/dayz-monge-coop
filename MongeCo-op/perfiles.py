@@ -144,11 +144,12 @@ def resumen(rows):
 def validar(datos):
     d=copy.deepcopy(datos)
     claves={'level','gear','day','night','rain','close','custom'}
-    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','botin'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(type(d.get('botin',True)) is bool,'El botín debe ser booleano.')
     exigir(type(d.get('diurno',True)) is bool,'El inicio diurno debe ser booleano.')
     if 'inicio' in d:
         inicio.validar(d['inicio'])
-        exigir(d['close'] is False,'El inicio conjunto requiere reapariciones vanilla.')
+        exigir(d['close'] is False,'El inicio conjunto es incompatible con Cercana.')
     if 'vision' in d: ia19.validar_noche(d['vision'])
     jugadores.validar(d.get('jugadores',{}))
     filas(d['level'],d.get('ia'))
@@ -173,7 +174,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -192,6 +193,7 @@ def exportar(path,datos):
         version='MongeCo-op/1.9'
     if 'inicio' in d or d['level']==ACTIVO: version='MongeCo-op/1.10'
     if 'diurno' in d or d['level'] in GUERRA: version='MongeCo-op/1.11'
+    if 'botin' in d or {'anterior','volver'} & d.get('inicio',{}).keys(): version='MongeCo-op/1.12'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
@@ -203,6 +205,7 @@ def diferencias(a,b):
         d=validar(d)
         out=dict(Perfil=d['level'],Día=d['day'],Noche=d['night'],Lluvia=d['rain'],
                  Cercanía=d['close'],Equipo=d['gear'])
+        out['Botín IA']=d.get('botin',True)
         out['Reloj al arrancar']='09:00' if d.get('diurno',True) else 'Persistente'
         if 'inicio' in d:
             for k,v in d['inicio'].items(): out['Inicio · '+k]=v
@@ -223,7 +226,7 @@ def diferencias(a,b):
                      if x.get(k)!=y.get(k)) or 'Sin diferencias de juego.'
 
 
-def patrullas(obj,level,ia=None,vista=False):
+def patrullas(obj,level,ia=None,vista=False,botin=True):
     obj=copy.deepcopy(obj)
     exigir(obj.get('m_Version')==32,'Se esperaba AIPatrolSettings v32. Revisa la versión de Expansion.')
     rows=filas(level,ia)
@@ -313,5 +316,8 @@ def patrullas(obj,level,ia=None,vista=False):
                      Waypoints=[' '.join(map(str,pt)) if cadenas else list(pt) for pt in candidatos])
             ia19.aplicar(p,r)
             result.append(p)
+    if botin:
+        for p in result:
+            p.update(Name='Monge112_'+p['Name'],CanBeLooted=1)
     obj.update(Enabled=int(bool(rows)),Patrols=result,LoadBalancingCategories=caps)
     return obj

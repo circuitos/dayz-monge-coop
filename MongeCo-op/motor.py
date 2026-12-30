@@ -271,9 +271,14 @@ class Missions {
         check(not marca.exists(),'Inicio conjunto ya pendiente. Revisa la partida antes de continuar.')
         origen.rename(copia/'storage_1-original')
         try:
+            punto=self.profile/nacimientos.ORIGEN
+            if punto.exists():
+                punto.rename(copia/'origen-anterior.json')
             if self.settings().get('inicio'):
                 marca.touch(exist_ok=False)
         except Exception:
+            if (copia/'origen-anterior.json').exists():
+                (copia/'origen-anterior.json').rename(punto)
             (copia/'storage_1-original').rename(origen)
             raise
         return copia
@@ -287,6 +292,12 @@ class Missions {
         for p in (self.m,self.d): shutil.copytree(p,dest/p.name)
         write(dest/'completa','1')
         return str(dest)
+    def mision_pendiente(self):
+        control=self.d/'equipo-mision.json'
+        datos=self.settings()
+        necesita=datos.get('inicio') or (datos.get('botin',True) and read(self.ai).get('Patrols'))
+        return bool(necesita and (not control.exists() or 'botin' not in read(control)))
+
     def reloj_coincide(self,diurno):
         cfg=self.cfg.read_text('utf-8-sig')
         hora=MANANA if diurno else 'SystemTime'
@@ -346,7 +357,7 @@ class Missions {
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True):
         stopped()
         self.validate()
         self.owned()
@@ -358,6 +369,7 @@ class Missions {
         settings=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear,custom=custom or {})
         if ia is not None: settings['ia']=ia
         import jugadores as individual
+        if botin is not True: settings['botin']=botin
         if diurno is not True: settings['diurno']=diurno
         if inicio is not None: settings['inicio']=inicio
         if vision is not None: settings['vision']=vision
@@ -365,7 +377,7 @@ class Missions {
         settings=validar(settings)
         if cuentas is None: cuentas=self.cuentas()
         individual.validar(jugadores or {},cuentas)
-        result=patrols(template,level,ia)
+        result=patrols(template,level,ia,botin=botin)
         sniper_path=self.profile/'ExpansionMod/Loadouts'/(SNIPER_LOADOUT+'.json')
         sniper_data=None
         for kit in sorted({p['Loadout'] for p in result['Patrols']}):
@@ -387,7 +399,7 @@ class Missions {
             updates[sniper_path]=sniper_data
         import conducta
         updates.update(conducta.cambios_noche(self,vision))
-        updates.update(individual.cambios(self,jugadores or {},cuentas,settings))
+        updates.update(individual.cambios(self,jugadores or {},cuentas,settings,botin and bool(result['Patrols'])))
         if cuentas or (self.d/'identidades.json').exists():
             updates[self.d/'identidades.json']=cuentas
         if not self.original.exists(): updates[self.original]=template
@@ -395,6 +407,10 @@ class Missions {
         updates[self.ai]=result
         updates[self.d/'ajustes.json']=settings
         marca=self.profile/nacimientos.MARCA
+        punto=self.profile/nacimientos.ORIGEN
+        if inicio and 'anterior' in inicio and (self.m/'storage_1').is_dir() and not marca.exists() and not punto.exists():
+            x,z=nacimientos.CATALOGO[inicio['anterior']]['centro']
+            updates[punto]=dict(X=x,Z=z,Anterior=True,Pendiente=True,Miembros=[])
         if not inicio and marca.is_file():
             updates[marca]=None
         previous={p:p.read_bytes() if p.exists() else None for p in updates}

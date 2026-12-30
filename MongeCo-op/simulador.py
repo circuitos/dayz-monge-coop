@@ -73,7 +73,7 @@ def simular(datos):
             muestra['Patrols'].append(dict(Behaviour='ROAMING',Waypoints=[[100*i,0,100]],LoadBalancingCategory='Survivor'))
         for i in range(tipos,locales):
             muestra['Patrols'].append(dict(Behaviour='ROAMING_LOCAL',ObjectClassName='Land_Mil_Ejemplo'+str(i),LoadBalancingCategory='MilitaryRoaming'))
-    ia = patrols(muestra,datos['level'],datos.get('ia'))
+    ia = patrols(muestra,datos['level'],datos.get('ia'),botin=datos.get('botin',True))
     archivos['AIPatrolSettings.json'] = ia
     topes = {k:v[0]['MaxPatrols'] for k,v in ia['LoadBalancingCategories'].items()}
     grupos = topes.pop('Global')
@@ -92,11 +92,12 @@ def simular(datos):
         clima = 'umbral ' + wx.find('rain/thresholds').get('min') + ' · máximo ' + wx.find('rain/limits').get('max')
     resumen = [
         datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'))), '', *filas, '',
+        'Botín IA · '+('objetivo 50–65 %' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
         'Arranque · '+('09:00 en cada arranque' if datos.get('diurno',True) else 'Hora persistente'),
         f"Día ×{d:g}  ·  Noche ×{d*n:g}",
         f"En 10 min reales avanzan {d*10:g} min de día o {d*n*10:g} min de noche.",
         f"Lluvia · {clima}",
-        ('Reaparición nativa' if datos.get('inicio') else 'Cercana' if datos['close'] else 'Vanilla')+
+        ('Base nativa' if datos.get('inicio') else 'Cercana' if datos['close'] else 'Vanilla')+
         f" · {sp.findtext('group_params/lifetime')} s por grupo · "
         f"{sp.findtext('spawn_params/min_dist_player')}–{sp.findtext('spawn_params/max_dist_player')} m orientativos",
         '']
@@ -128,7 +129,8 @@ def simular(datos):
     if 'inicio' in datos:
         d0=datos['inicio']
         resumen.extend([f"{d0['modo']} · solo en mundo nuevo · {d0['ventana']} s · {d0['distancia']} m al primero · radio {d0['radio']} m",
-                        'Después, nacimiento nativo. Un único sorteo para todo el grupo.',
+                        'Reaparición · '+('origen del grupo' if datos['inicio'].get('volver',True) else 'nativa'),
+                        'Partida sin origen · '+datos['inicio'].get('anterior','nativa'),
                         ', '.join(d0['lugares']+[str(pt) for pt in d0['puntos']]) if d0['modo']==pf.inicio.MODOS[3] else 'Zona del primer nacimiento'])
         archivos['Inicio conjunto.json']=d0
     if 'vision' in datos:
@@ -221,10 +223,13 @@ def panel(root, editor, cambiar):
         ver()
         estado.set('Cambios pendientes de simular')
 
+    botin=tk.BooleanVar(value=True)
     diurno=tk.BooleanVar(value=True)
+    botin.trace_add('write',pendiente)
     diurno.trace_add('write',pendiente)
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in variables.items()},custom=custom.copy()))
+        if not botin.get(): d['botin']=False
         if not diurno.get(): d['diurno']=False
         return d
 
@@ -244,6 +249,7 @@ def panel(root, editor, cambiar):
         estado.set('Simulación completada · Elige un archivo en el desplegable para inspeccionarlo.')
 
     def cargar(data):
+        botin.set(data.get('botin',True))
         diurno.set(data.get('diurno',True))
         barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
@@ -291,6 +297,7 @@ def panel(root, editor, cambiar):
         fila.pack(fill='x',pady=2)
         ttk.Label(fila,text=titulo).pack(side='left')
         ttk.Entry(fila,textvariable=variables[k],width=7).pack(side='right')
+    ttk.Checkbutton(izq,text='Botín IA ≥ 50 %',variable=botin).pack(anchor='w')
     ttk.Checkbutton(izq,text='Arrancar a las 09:00',variable=diurno).pack(anchor='w')
     boton('Simular',probar)
     boton('Guardar ensayo',guardar_actual)

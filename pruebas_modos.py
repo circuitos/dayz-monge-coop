@@ -10,6 +10,9 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+INTERFAZ='--interfaz' in sys.argv
+if INTERFAZ: sys.argv.remove('--interfaz')
+ventana=unittest.skipUnless(INTERFAZ,'Requiere --interfaz')
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'MongeCo-op'))
 import simulador as sim
@@ -88,6 +91,7 @@ class Modos(unittest.TestCase):
             with self.assertRaises(ValueError): pf.validar(dict(d,inicio=dict(d['inicio'],**cambio)))
         with self.assertRaises(ValueError): pf.validar(dict(d,close=True))
 
+    @ventana
     def test_perimetro(self):
         import perfiles as pf,mapa
         d=pf.importar(pf.BASE/'Ejemplos/Duo-Perimetro.json')
@@ -105,6 +109,7 @@ class Modos(unittest.TestCase):
         self.assertEqual(len(v.cv.find_withtag('inicio')),5)
         v.guardar()
 
+    @ventana
     def test_mapa_humano(self):
         import inicio,mapa,opciones
         from types import SimpleNamespace
@@ -132,6 +137,7 @@ class Modos(unittest.TestCase):
             v.guardar()
             self.assertEqual(len(resultado[-1]),1)
 
+    @ventana
     def test_panel_aislado(self):
         ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
         rt=tk.Tk()

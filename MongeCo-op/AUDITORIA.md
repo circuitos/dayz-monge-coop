@@ -1,3 +1,11 @@
+# MongeCo-op 1.12 · Regreso y botín
+
+La 1.11 consumía la marca al primer nacimiento, descartaba cuentas repetidas y perdía el centro al reiniciar. El equipo se aplicaba por otra vía. Ahora el primer puesto aceptado y los identificadores internos del grupo se guardan en Perfil/MongeOrigen112.json. El regreso se resuelve antes de consultar la ventana y antes de CreatePlayer. La recuperación opcional para partidas antiguas fija un puesto cerca del lugar elegido para todos los nuevos personajes. No recupera la coordenada histórica. Nueva partida archiva el origen anterior. Los fallos de lectura, escritura y terreno se anuncian en script.
+
+El panel identifica sus grupos de Expansion con Monge112_ y habilita su saqueo. Cada segundo se procesan hasta cuatro IA vivas nuevas. Se conserva el equipo, se intenta añadir mochila si faltan huecos y no hay una puesta, y se priorizan reservas compatibles, agua limpia y alimento. Se mide la superficie de los objetos en las cuadrículas de los accesorios equipados utilizables. Se intenta completar hasta un objetivo aleatorio del 50 al 65 % con hasta 64 intentos, sin retirar objetos ni reponer lo consumido. El último objeto puede superar el objetivo. Si no cabe, puede quedar por debajo. El informe usa solo los mensajes de script para evitar duplicados del RPT.
+
+Referencias locales de revisión de interfaces de DayZ 806f108 y Expansion bd99afc. Pruebas aisladas de generación, catálogos, archivo de origen, restauración y mensajes simulados. Las pruebas gráficas requieren --interfaz. Pendientes en el anfitrión la compilación Enforce, el comportamiento de las patrullas, el terreno, el inventario real y la carga. Sigue K de PRIMERO-LUNA.txt. Los apartados siguientes son históricos.
+
 # MongeCo-op 1.11 · Perímetro de Guerra
 
 ## Diseño

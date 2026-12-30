@@ -55,6 +55,7 @@ def recuperar(a):
 
 
 def resumen(a,d,codigo):
+    suficientes=escasos=avisos=regresos=sin_puesto=0
     fps=[]
     ram_rpt=0
     fallos=0
@@ -92,6 +93,16 @@ def resumen(a,d,codigo):
                         if m:
                             fps.append(float(m[1].replace(',','.')))
                         continue
+                    if p.name.lower().startswith('script'):
+                        if '[MongeBotin]' in line:
+                            carga=re.search(r'Casillas (\d+)/(\d+)',line)
+                            if carga and int(carga[2])>0:
+                                if 2*int(carga[1])>=int(carga[2]): suficientes+=1
+                                else: escasos+=1
+                            elif 'Sin capacidad' in line: escasos+=1
+                            else: avisos+=1
+                        if '[MongeInicio] Regreso aceptado' in line: regresos+=1
+                        if '[MongeInicio] Regreso sin puesto' in line: sin_puesto+=1
                     if 'count:' in line:
                         g,c,_=seguimiento.extraer(line)
                         g.pop('Fallecidas',None)
@@ -145,6 +156,10 @@ def resumen(a,d,codigo):
               '', 'EXPANSION AI    /    máximos observados'])
     for k in ['IA vivas','Patrullas']+sorted(set(picos)-{'IA vivas','Patrullas'}):
         r.append(f"{k}    {picos.get(k,'sin muestras')}")
+    r.extend(['','BOTÍN Y REGRESO · registros script',
+              f'IA con al menos el 50 % · {suficientes}   Por debajo · {escasos}' if suficientes+escasos else 'Botín sin muestras',
+              f'Avisos de suministros · {avisos}',
+              f'Regresos aceptados · {regresos}   Sin puesto seguro · {sin_puesto}'])
     if ram_rpt:
         r.insert(4,'Pico de memoria según RPT · %.2f GiB'%(ram_rpt/1048576))
     r.extend(['','CARGA Y DIAGNÓSTICO',

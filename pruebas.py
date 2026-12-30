@@ -2,6 +2,9 @@
 import sys, tempfile, unittest, runpy
 from pathlib import Path
 from unittest.mock import patch
+INTERFAZ='--interfaz' in sys.argv
+if INTERFAZ: sys.argv.remove('--interfaz')
+ventana=unittest.skipUnless(INTERFAZ,'Requiere --interfaz')
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'MongeCo-op'))
 import motor as m
@@ -119,6 +122,7 @@ class Pruebas(unittest.TestCase):
         self.assertIn('Spawning',b)
         self.assertIn('Sin muestras',sg.informe(perfil,f.stat().st_mtime+1)[0])
 
+    @ventana
     def test_editor_ia(self):
         import tkinter as tk
         import opciones,perfiles as pf,seguimiento
@@ -153,6 +157,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(resultado[-1],'reinicio simulado')
         self.assertFalse(errores,errores)
 
+    @ventana
     def test_panel_importacion(self):
         import tkinter as tk
         import perfiles as pf
@@ -187,6 +192,7 @@ class Pruebas(unittest.TestCase):
             error.assert_not_called()
             self.assertEqual(self.a.settings(),pf.importar(perfil))
 
+    @ventana
     def test_mapa_interactivo(self):
         import tkinter as tk
         import mapa,perfiles as pf
@@ -336,7 +342,7 @@ class Pruebas(unittest.TestCase):
         self.assertIn('M14',texto)
         self.assertNotIn('AK_Suppressor',texto)
         self.assertEqual(texto.count('void MongeCargar'),1)
-        a.apply('Equilibrado',True,True,gear='Cazador')
+        a.apply('Equilibrado',True,True,gear='Cazador',botin=False)
         self.assertEqual(mision.read_bytes(),original)
         self.assertEqual(a.cuentas(),cuentas)
         self.assertEqual(m.read(a.m/'cfggameplay.json')['PlayerData']['spawnGearPresetFiles'],['MongeEquipo.json'])
@@ -371,6 +377,7 @@ class Pruebas(unittest.TestCase):
         with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
         self.assertEqual(p.read_bytes(),b'cambio manual')
 
+    @ventana
     def test_editor_jugadores(self):
         import jugadores as j, tkinter as tk
         from types import SimpleNamespace
@@ -574,6 +581,79 @@ class Pruebas(unittest.TestCase):
             self.assertIn(v,t)
         self.assertEqual(seguimiento.extraer('Sniper Patrol category patrol count: 2')[1],{'Sniper Patrol':'2'})
 
+    def test_regreso_nwaf(self):
+        import inicio,perfiles as pf,simulador
+        a=self.a
+        d=pf.importar(pf.BASE/'Ejemplos/Duo-Regreso-NWAF.json')
+        self.assertIn('Partida sin origen · NWAF',simulador.simular(d)['Resumen'])
+        estado=d['inicio']
+        for mal in [dict(anterior='otro'),dict(volver=False),dict(volver=1),dict(anterior=[])]:
+            with self.assertRaises(ValueError): inicio.validar(dict(estado,**mal))
+        mundo=a.m/'storage_1'
+        punto=a.profile/inicio.ORIGEN
+        def aplicar(): a.apply('Equilibrado',False,True,inicio=estado)
+        aplicar()
+        self.assertFalse(punto.exists())
+        mundo.mkdir()
+        (mundo/'players.db').write_bytes(b'prueba')
+        aplicar()
+        punto0=m.read(punto)
+        self.assertTrue(punto0['Pendiente'] and punto0['Anterior'])
+        self.assertEqual([punto0['X'],punto0['Z']],inicio.CATALOGO['NWAF']['centro'])
+        real=dict(punto0,X=3900,Z=9800,Pendiente=False)
+        m.dump(punto,real)
+        aplicar()
+        self.assertEqual(m.read(punto),real)
+        codigo=(a.m/'init.c').read_text('utf8')
+        self.assertLess(codigo.index('return MongeRegreso(original)'),codigo.index('m_MongeVistos.Find(cuenta)'))
+        for t in (inicio.ORIGEN,'SaveFile','LoadFile','Miembros.Insert(cuenta)','MongeLibre(candidato, true)','float paso = 0'):
+            self.assertIn(t,codigo)
+        with patch.object(Path,'touch',side_effect=OSError),self.assertRaises(OSError):
+            a.nueva_partida()
+        self.assertEqual(m.read(punto),real)
+        copia=a.nueva_partida()
+        self.assertFalse(punto.exists())
+        self.assertTrue((a.profile/inicio.MARCA).exists())
+        a.restore(copia)
+        self.assertEqual(m.read(punto),real)
+        self.assertEqual((mundo/'players.db').read_bytes(),b'prueba')
+
+    def test_botin(self):
+        import perfiles as pf,re
+        a=self.a
+        path=a.m/'init.c'
+        base=path.read_bytes()
+        a.apply('Equilibrado',True,True)
+        self.assertFalse(a.mision_pendiente())
+        for p in m.read(a.ai)['Patrols']:
+            self.assertTrue(p['Name'].startswith('Monge112_') and p['CanBeLooted']==1)
+        a.apply('Equilibrado',True,True)
+        codigo=path.read_text('utf8')
+        self.assertEqual(codigo.count('void MongePatrullas()'),1)
+        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','GetItemSize','RandomIntInclusive(50, 65)','m_MongeRevisados.Find(bot)','bebida.RemoveAllAgents','lote >= 4'):
+            self.assertIn(t,codigo)
+        clases=set(re.findall(r'"([A-Za-z0-9_]+)"',(pf.BASE/'botin.c').read_text('utf8')))-{'Back','Monge112_'}
+        self.assertGreater(len(clases),30)
+        self.assertFalse(clases-set(e.catalog(CE)))
+        a.apply('Equilibrado',True,True,botin=False)
+        self.assertEqual(path.read_bytes(),base)
+        ruta=a.s/'opcion.json'
+        pf.exportar(ruta,a.settings())
+        self.assertFalse(pf.importar(ruta)['botin'])
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,botin=1)
+        a.apply(**pf.importar(pf.BASE/'Configuraciones/Sin-patrullas.json'))
+        self.assertEqual(path.read_bytes(),base)
+
+    def test_informe_botin(self):
+        import informes
+        a=self.a
+        d=informes.preparar(a)
+        datos='[MongeBotin] Casillas 12/24\n[MongeBotin] Casillas 12/25\n[MongeBotin] Sin capacidad\n[MongeBotin] Sin hueco para agua\n[MongeInicio] Regreso aceptado\n[MongeInicio] Regreso sin puesto\n'
+        for f in ('script_1.log','sesion.RPT'): (a.profile/f).write_text(datos,encoding='utf8')
+        t=informes.resumen(a,d,0)
+        for valor in ('50 % · 1','Por debajo · 2','Avisos de suministros · 1','Regresos aceptados · 1','Sin puesto seguro · 1'):
+            self.assertIn(valor,t)
+
     def test_inicio_mundo(self):
         import inicio,perfiles as pf
         a=self.a
@@ -604,7 +684,7 @@ class Pruebas(unittest.TestCase):
         a.restore(copia)
         self.assertFalse(marca.exists())
         self.assertEqual((mundo/'players.db').read_bytes(),b'prueba')
-        a.apply('Equilibrado',True,True)
+        a.apply('Equilibrado',True,True,botin=False)
         self.assertEqual((a.m/'init.c').read_bytes(),base)
 
     def test_inicio_fallo(self):
@@ -617,7 +697,7 @@ class Pruebas(unittest.TestCase):
             a.nueva_partida()
         self.assertTrue(mundo.exists())
         (a.m/'init.c').write_text('cambios externos')
-        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,botin=False)
         self.assertEqual((a.m/'init.c').read_text(),'cambios externos')
 
     def test_inicio_equipo(self):
@@ -788,6 +868,7 @@ class Pruebas(unittest.TestCase):
         self.assertTrue(all(mapa.candidatos(rows,obj,edif)))
         with self.assertRaises(ValueError):pf.filas(pf.LIBRE,rows+[rows[0]])
 
+    @ventana
     def test_editor_conducta(self):
         import tkinter as tk
         import conducta as c,perfiles as pf,opciones,mapa
@@ -934,6 +1015,7 @@ class Pruebas(unittest.TestCase):
         with self.assertRaises(ValueError): a.nueva_partida()
         self.assertTrue(p.exists())
 
+    @ventana
     def test_botones_sesion(self):
         import tkinter as tk
         import informes
@@ -973,6 +1055,7 @@ class Pruebas(unittest.TestCase):
                 botones['Volver a Desarrollo'].invoke()
         finally: root.destroy()
 
+    @ventana
     def test_panel(self):
         import tkinter as tk
         ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))

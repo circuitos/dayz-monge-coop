@@ -240,7 +240,7 @@ class Barra:
         modo=tk.StringVar(value=d['modo'] if self.inicio else inicio.MODOS[int(close.get())])
         ttk.Combobox(f,textvariable=modo,values=inicio.MODOS,state='readonly').pack(fill='x')
         ttk.Label(f,text='Cercana · 50–150 m orientativos en cada vida, grupos de 5 min.\n'
-                  'Conjunta · solo Nueva partida. Después de morir se usa Vanilla.\n'
+                  'Conjunta · sorteo solo con Nueva partida.\n'
                   'Sin ubicación se busca cerca del primer nacimiento nativo.').pack(anchor='w',pady=6)
         linea=ttk.Frame(f)
         linea.pack(fill='x')
@@ -251,10 +251,15 @@ class Barra:
             ttk.Entry(linea,textvariable=campos[k],width=6).pack(side='left',padx=3)
         ttk.Label(f,text='5–20 m al primero · 30–1800 s · radio de búsqueda 30–500 m.\nCon ubicación · un único sorteo entre los puntos marcados.').pack(anchor='w',pady=5)
         nombres=list(inicio.CATALOGO)
+        volver=tk.BooleanVar(value=d.get('volver',True))
+        ttk.Checkbutton(f,text='Conjunta · volver al origen del grupo al morir',variable=volver).pack(anchor='w')
+        previo=tk.StringVar(value=d.get('anterior','Sin recuperación'))
+        ttk.Label(f,text='Partida existente sin origen guardado · para todos los personajes nuevos').pack(anchor='w')
+        ttk.Combobox(f,textvariable=previo,values=['Sin recuperación',*nombres],state='readonly').pack(fill='x')
         puntos=d['puntos'].copy()
         caja=ttk.Frame(f)
         caja.pack(fill='both',expand=True)
-        lista=tk.Listbox(caja,selectmode='multiple',exportselection=False,height=11,width=53)
+        lista=tk.Listbox(caja,selectmode='multiple',exportselection=False,height=7,width=53)
         sc=ttk.Scrollbar(caja,command=lista.yview)
         sc.pack(side='right',fill='y')
         lista.configure(yscrollcommand=sc.set)
@@ -291,6 +296,8 @@ class Barra:
                 numeros={k:int(v.get()) for k,v in campos.items()}
             except ValueError:
                 raise ValueError('Usa números enteros para distancia, ventana y radio.')
+            if not volver.get(): numeros['volver']=False
+            elif previo.get() in nombres: numeros['anterior']=previo.get()
             return dict(modo=modo.get(),lugares=[n for i,n in enumerate(nombres) if i in sel],
                 puntos=[p for i,p in enumerate(puntos,len(nombres)) if i in sel],
                 **numeros)

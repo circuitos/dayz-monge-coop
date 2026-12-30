@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.11   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.12   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -111,15 +111,18 @@ def produccion(w):
         ttk.Entry(body,textvariable=var,width=48,show='•' if i==2 else '').grid(row=i,column=1,sticky='ew',padx=8)
         if i<2: ttk.Button(body,text='Elegir…',command=lambda v=var:choose(v)).grid(row=i,column=2,sticky='ew')
     ttk.Label(body,text='Solo al crear').grid(row=2,column=2)
+    botin=tk.BooleanVar(value=True)
     diurno=tk.BooleanVar(value=True)
     campos=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear)
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in campos.items()},custom=custom.copy()))
+        if not botin.get(): d['botin']=False
         if not diurno.get(): d['diurno']=False
         return d
     cuentas={}
     def cargar(data):
         data=pf.validar(data)
+        botin.set(data.get('botin',True))
         diurno.set(data.get('diurno',True))
         barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
@@ -184,12 +187,14 @@ def produccion(w):
                 if a.settings().get('inicio'):
                     (a.profile/inicio.MARCA).unlink(missing_ok=True)
                 (copia/'storage_1-original').rename(ruta)
+                if (copia/'origen-anterior.json').exists():
+                    (copia/'origen-anterior.json').rename(a.profile/inicio.ORIGEN)
             raise
         return str(resultado)+' · Copia anterior '+copia.name
     def start():
         finalizar()
         a=server()
-        if a.original.exists() and (not a.reloj_coincide(diurno.get()) or cuentas!=a.cuentas() or pf.diferencias(a.settings(),datos())!='Sin diferencias de juego.'):
+        if a.original.exists() and (a.mision_pendiente() or not a.reloj_coincide(diurno.get()) or cuentas!=a.cuentas() or pf.diferencias(a.settings(),datos())!='Sin diferencias de juego.'):
             if not messagebox.askyesno('Cambios sin aplicar','Arrancar usará la configuración guardada en disco. ¿Continuar sin aplicar lo editado?',parent=w,default='no'):
                 return
         registro=informes.preparar(a)
@@ -212,6 +217,8 @@ def produccion(w):
         d=pf.validar(datos())
         rows=pf.filas(d['level'],d.get('ia'))
         cambios=pf.diferencias(a.settings(),d)
+        if a.mision_pendiente():
+            cambios+='\nAplicar actualizará la misión a 1.12.'
         if not a.reloj_coincide(diurno.get()):
             if cambios=='Sin diferencias de juego.': cambios=''
             cambios+='\nSe actualizará el reloj de arranque del servidor.'
@@ -223,9 +230,12 @@ def produccion(w):
         if cuentas!=a.cuentas():
             cambios+='\nCambian las cuentas locales. Comprueba las plazas en Por jugador.'
         if d.get('inicio'):
-            aviso+='Inicio conjunto en init.c · solo se activa con Nueva partida. Reapariciones vanilla.\n'
+            aviso+='Inicio conjunto en init.c · '+('regreso al origen guardado' if d['inicio'].get('volver',True) else 'regreso nativo')+'.\n'
+            if d['inicio'].get('anterior'):
+                aviso+='Si falta el origen en esta partida, todos reaparecerán cerca de '+d['inicio']['anterior']+'.\n'
         elif a.settings().get('inicio'):
             aviso+='Se retirará el inicio conjunto de init.c.\n'
+        if botin.get() and rows: aviso+='Botín de patrullas en init.c.\n'
         if d.get('jugadores') or a.settings().get('jugadores'):
             aviso+='Se actualizará init.c para nuevas vidas. Revisa las plazas.\n'
         if opciones.confirmar(w,aviso,cambios):
@@ -262,6 +272,7 @@ def produccion(w):
     ttk.Button(body,text='Aparición humana…',command=lambda:run(lambda:barra.apariciones(close))).grid(row=6,column=1,sticky='w')
     ttk.Checkbutton(body,text='Lluvia reducida',variable=rain).grid(row=7,column=1,sticky='w')
     ttk.Button(body,text='3   Aplicar',command=lambda:run(apply)).grid(row=5,column=2,rowspan=3,sticky='ew')
+    ttk.Checkbutton(body,text='Botín IA ≥ 50 %',variable=botin).grid(row=7,column=0,sticky='w')
     row(8,'Equipo común')
     ttk.Combobox(body,textvariable=gear,values=list(equipo.SETS)+[equipo.CUSTOM],state='readonly',width=22).grid(row=8,column=1,sticky='w')
     ttk.Button(body,text='Personalizar…',command=lambda:run(edit)).grid(row=8,column=1,sticky='e')
@@ -359,7 +370,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.11   /   Desarrollo')
+    root.title('MongeCo-op 1.12   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

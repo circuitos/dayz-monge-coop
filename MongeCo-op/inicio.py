@@ -7,6 +7,7 @@ BASE=Path(__file__).resolve().parent
 CATALOGO=json.loads((BASE/'Cartografia/inicios.json').read_text('utf8'))
 MODOS=('Vanilla','Cercana','Conjunta','Conjunta en ubicación')
 MARCA='MongeInicio110.txt'
+ORIGEN='MongeOrigen112.json'
 
 
 def defecto():
@@ -14,8 +15,11 @@ def defecto():
 
 
 def validar(d):
-    if not isinstance(d,dict) or set(d)!=set(defecto()) or d['modo'] not in MODOS[2:]:
+    if not isinstance(d,dict) or set(d)-{'volver','anterior'}!=set(defecto()) or d['modo'] not in MODOS[2:]:
         raise ValueError('Configuración de inicio desconocida.')
+    if type(d.get('volver',True)) is not bool or ('anterior' in d and
+            (not d.get('volver',True) or not isinstance(d['anterior'],str) or d['anterior'] not in CATALOGO)):
+        raise ValueError('Revisa el punto de regreso.')
     for k,lo,hi in [('distancia',5,20),('ventana',30,1800),('radio',30,500)]:
         if type(d[k]) is not int or not lo<=d[k]<=hi:
             raise ValueError(f'Inicio · {k} entre {lo} y {hi}.')
@@ -51,6 +55,8 @@ def integrar(base,d):
         puntos=', '.join(f'"{x} 0 {z}"' for x,z in centros(d))
         eleccion='array<vector> zonas = {'+puntos+'};\n        return zonas.GetRandomElement();'
     bloque=(BASE/'inicio.c').read_text('utf8').replace('@ZONAS@',eleccion).replace('@MARCA@',MARCA)
+    bloque=bloque.replace('@ORIGEN@',ORIGEN).replace('@VOLVER@',str(d.get('volver',True)).lower())
+    clase,bloque=bloque.split('// CUERPO\n')
     for k in ('distancia','radio','ventana'):
         bloque=bloque.replace('@'+k+'@',str(d[k]))
-    return (texto[:m.start()]+bloque+'\n    '+m.group()+'\n        pos = MongeInicio(identity, pos);'+texto[m.end():]).encode('utf8')
+    return (clase+texto[:m.start()]+bloque+'\n    '+m.group()+'\n        pos = MongeInicio(identity, pos);'+texto[m.end():]).encode('utf8')

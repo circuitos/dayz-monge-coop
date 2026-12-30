@@ -289,17 +289,17 @@ def generar(base,plazas,ids,comun):
     return (texto[:m.start()]+'\n'.join(funciones)+'\n    '+m.group()+'\n        '+'\n        '.join(cuerpo)+texto[m.end():]).encode('utf8')
 
 
-def cambios(a,plazas,ids,comun):
+def cambios(a,plazas,ids,comun,botin=False):
+    import motor
     path=a.m/'init.c'
     control=a.d/'equipo-mision.json'
     anterior=a.settings()
-    gestionado=anterior.get('jugadores') or anterior.get('inicio')
-    gestionar=plazas or comun.get('inicio')
+    gestionado=anterior.get('jugadores') or anterior.get('inicio') or (control.exists() and motor.read(control).get('botin'))
+    gestionar=plazas or comun.get('inicio') or botin
     if not gestionar and not gestionado:
         return {}
     if gestionado and not control.exists():
         raise ValueError('Falta el respaldo de init.c. Revisa la copia antes de continuar.')
-    import motor
     actual=path.read_bytes()
     if control.exists() and gestionado:
         estado=motor.read(control)
@@ -309,7 +309,7 @@ def cambios(a,plazas,ids,comun):
     else:
         base=actual
     if gestionar and base.replace(b'\r\n',b'\n')!=(a.src/'init.c').read_bytes().replace(b'\r\n',b'\n'):
-        raise ValueError('Solo se admite el init.c original de Chernarus para equipo o inicio conjunto.')
+        raise ValueError('Solo se admite el init.c original de Chernarus para equipo, botín o inicio conjunto.')
     if plazas:
         catalogo=set(equipo.catalog(a.m))
         for kit in [*plazas.values(),comun]:
@@ -318,4 +318,11 @@ def cambios(a,plazas,ids,comun):
             if faltan:
                 raise ValueError('Clases fuera de types.xml para el equipo por jugador · '+', '.join(sorted(faltan)))
     nuevo=inicio.integrar(generar(base,plazas,ids,comun),comun.get('inicio'))
-    return {path:nuevo,control:dict(base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}
+    if botin:
+        patron=r'class\s+CustomMission\s*:\s*MissionServer\s*\{'
+        bloque=(inicio.BASE/'botin.c').read_text('utf8')
+        texto,n=re.subn(patron,lambda m:m.group()+'\n'+bloque,nuevo.decode('utf8'))
+        if n!=1:
+            raise ValueError('CustomMission no reconocida.')
+        nuevo=texto.encode('utf8')
+    return {path:nuevo,control:dict(botin=botin,base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}
