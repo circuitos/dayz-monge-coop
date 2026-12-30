@@ -1,4 +1,5 @@
 """Perfiles portables por plaza. Las identidades solo se guardan en la instalación del servidor."""
+import inicio
 import hashlib
 import re
 import tkinter as tk
@@ -56,7 +57,7 @@ def descripcion(d):
         silenciador='normalizado o improvisado' if g==VSD else 'improvisado'
         return (f'{g} · {arma} + {optica}, silenciador {silenciador}. FX-45 con mira y silenciador. '
                 'Un cargador montado y dos de reserva por arma. 40 cartuchos de fusil y 50 de .45 sueltos. '
-                'Portaplacas con bolsillos y funda, ropa y mochila de caza, GPS con pila, mapa, miel, dos barritas, kvas, reparación y botiquín. '
+                'Portaplacas con bolsillos y funda, ropa y mochila de caza, GPS con pila, mapa, cantimplora llena de agua limpia, miel, dos barritas, kvas, reparación y botiquín. '
                 'El peso reduce la resistencia.')
     return g+(' · '+' '.join(d['custom'].values()) if d['custom'] else '')
 
@@ -232,6 +233,25 @@ def lineas(d):
             out.append(f'MongeCrear(player, "{x}", false, {n});')
         for x in [*UTILES.split(),'ImprovisedSuppressor']:
             out.append(f'MongeCrear(player, "{x}");')
+        # Comprobar los huecos reales tras colocar todo el equipo original.
+        out.extend([
+            'EntityAI bolsa = player.FindAttachmentBySlotName("Back");',
+            'ItemBase agua;',
+            'if (bolsa) agua = ItemBase.Cast(bolsa.GetInventory().CreateInInventory("Canteen"));',
+            'if (!agua) agua = ItemBase.Cast(MongeCrear(player, "Canteen"));',
+            'if (agua)',
+            '{',
+            '    agua.SetHealth01("", "", 1.0);',
+            '    agua.SetLiquidType(LIQUID_WATER);',
+            '    agua.SetQuantityMax();',
+            '    agua.RemoveAllAgents();',
+            '    if (agua.GetLiquidType() != LIQUID_WATER || agua.GetQuantity() != agua.GetQuantityMax() || agua.GetAgents() != 0 || agua.GetHealth01() < 1.0)',
+            '    {',
+            '        Print("[MongeEquipo] Agua no verificada. Se retira la cantimplora.");',
+            '        GetGame().ObjectDelete(agua);',
+            '    }',
+            '    else Print("[MongeEquipo] Canteen llena y sin agentes.");',
+            '}'])
     else:
         for x in campos.get('Cargo','').split():
             out.append(f'MongeCrear(player, "{x}");')
@@ -272,21 +292,24 @@ def generar(base,plazas,ids,comun):
 def cambios(a,plazas,ids,comun):
     path=a.m/'init.c'
     control=a.d/'equipo-mision.json'
-    if not plazas and not a.settings().get('jugadores'):
+    anterior=a.settings()
+    gestionado=anterior.get('jugadores') or anterior.get('inicio')
+    gestionar=plazas or comun.get('inicio')
+    if not gestionar and not gestionado:
         return {}
-    if a.settings().get('jugadores') and not control.exists():
+    if gestionado and not control.exists():
         raise ValueError('Falta el respaldo de init.c. Revisa la copia antes de continuar.')
     import motor
     actual=path.read_bytes()
-    if control.exists() and a.settings().get('jugadores'):
+    if control.exists() and gestionado:
         estado=motor.read(control)
         if hashlib.sha256(actual).hexdigest()!=estado['hash']:
             raise ValueError('init.c ha cambiado fuera del panel. Revisa la misión antes de aplicar.')
         base=estado['base'].encode('utf8')
     else:
         base=actual
-    if plazas and base.replace(b'\r\n',b'\n')!=(a.src/'init.c').read_bytes().replace(b'\r\n',b'\n'):
-        raise ValueError('Solo se admite el init.c original de Chernarus para equipos por jugador.')
+    if gestionar and base.replace(b'\r\n',b'\n')!=(a.src/'init.c').read_bytes().replace(b'\r\n',b'\n'):
+        raise ValueError('Solo se admite el init.c original de Chernarus para equipo o inicio conjunto.')
     if plazas:
         catalogo=set(equipo.catalog(a.m))
         for kit in [*plazas.values(),comun]:
@@ -294,5 +317,5 @@ def cambios(a,plazas,ids,comun):
             faltan=clases-catalogo
             if faltan:
                 raise ValueError('Clases fuera de types.xml para el equipo por jugador · '+', '.join(sorted(faltan)))
-    nuevo=generar(base,plazas,ids,comun)
+    nuevo=inicio.integrar(generar(base,plazas,ids,comun),comun.get('inicio'))
     return {path:nuevo,control:dict(base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}

@@ -1,0 +1,56 @@
+"""Inicio de mundo. Sin datos de cuenta en el perfil portable."""
+import json
+import re
+from pathlib import Path
+
+BASE=Path(__file__).resolve().parent
+CATALOGO=json.loads((BASE/'Cartografia/inicios.json').read_text('utf8'))
+MODOS=('Vanilla','Cercana','Conjunta','Conjunta en ubicación')
+MARCA='MongeInicio110.txt'
+
+
+def defecto():
+    return dict(modo=MODOS[2],distancia=9,ventana=300,radio=150,lugares=[],puntos=[])
+
+
+def validar(d):
+    if not isinstance(d,dict) or set(d)!=set(defecto()) or d['modo'] not in MODOS[2:]:
+        raise ValueError('Configuración de inicio desconocida.')
+    for k,lo,hi in [('distancia',5,20),('ventana',30,1800),('radio',30,500)]:
+        if type(d[k]) is not int or not lo<=d[k]<=hi:
+            raise ValueError(f'Inicio · {k} entre {lo} y {hi}.')
+    sitios,pts=d['lugares'],d['puntos']
+    if not isinstance(sitios,list) or not all(isinstance(n,str) and n in CATALOGO for n in sitios):
+        raise ValueError('Ubicación desconocida.')
+    if not isinstance(pts,list) or len(pts)>30 or not all(isinstance(p,list) and len(p)==2 and
+            all(type(v) is int and 0<v<15360 for v in p) for p in pts):
+        raise ValueError('Elige hasta 30 puntos X/Z dentro de Chernarus.')
+    todos=centros(d)
+    if len(set(map(tuple,todos)))!=len(todos):
+        raise ValueError('Hay ubicaciones repetidas.')
+    if d['modo']==MODOS[3] and not todos:
+        raise ValueError('Selecciona al menos una ubicación o marca un punto en el mapa.')
+
+
+def centros(d):
+    return [CATALOGO[k]['centro'] for k in d['lugares']]+d['puntos']
+
+
+def integrar(base,d):
+    if not d:
+        return base
+    validar(d)
+    texto=base.decode('utf8')
+    patron=r'override\s+PlayerBase\s+CreateCharacter\s*\(\s*PlayerIdentity identity,\s*vector pos,\s*ParamsReadContext ctx,\s*string characterName\s*\)\s*\{'
+    firmas=list(re.finditer(patron,texto))
+    if len(firmas)!=1 or 'MongeInicio' in texto:
+        raise ValueError('CreateCharacter no reconocido. Se conserva init.c.')
+    m=firmas[0]
+    eleccion='return original;'
+    if d['modo']==MODOS[3]:
+        puntos=', '.join(f'"{x} 0 {z}"' for x,z in centros(d))
+        eleccion='array<vector> zonas = {'+puntos+'};\n        return zonas.GetRandomElement();'
+    bloque=(BASE/'inicio.c').read_text('utf8').replace('@ZONAS@',eleccion).replace('@MARCA@',MARCA)
+    for k in ('distancia','radio','ventana'):
+        bloque=bloque.replace('@'+k+'@',str(d[k]))
+    return (texto[:m.start()]+bloque+'\n    '+m.group()+'\n        pos = MongeInicio(identity, pos);'+texto[m.end():]).encode('utf8')

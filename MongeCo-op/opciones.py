@@ -4,6 +4,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter.scrolledtext import ScrolledText
 import perfiles as pf
 import conducta
+import inicio
 
 
 def mostrar(parent,title,body):
@@ -186,6 +187,7 @@ def editor(parent,rows,aceptar):
 class Barra:
     def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None):
         self.ia=None
+        self.inicio=None
         self.jugadores={}
         self.vision=None
         self.servidor=servidor
@@ -206,6 +208,7 @@ class Barra:
             messagebox.showerror('Configuraciones',str(e),parent=self.parent)
 
     def incluir(self,d):
+        if self.inicio: d['inicio']=self.inicio
         if self.vision is not None: d['vision']=self.vision.copy()
         if self.jugadores: d['jugadores']=self.jugadores.copy()
         if self.level.get()==pf.LIBRE:
@@ -225,7 +228,98 @@ class Barra:
 
     def mapa(self):
         from mapa import Mapa
-        Mapa(self.parent,self.filas(),self.aceptar,self.servidor() if self.servidor else None)
+        Mapa(self.parent,self.filas(),self.aceptar,self.servidor() if self.servidor else None,self.inicio)
+
+    def apariciones(self,close):
+        d=self.inicio or inicio.defecto()
+        top=tk.Toplevel(self.parent)
+        top.title('Aparición humana · Chernarus')
+        top.transient(self.parent)
+        f=ttk.Frame(top,padding=12)
+        f.pack(fill='both',expand=True)
+        modo=tk.StringVar(value=d['modo'] if self.inicio else inicio.MODOS[int(close.get())])
+        ttk.Combobox(f,textvariable=modo,values=inicio.MODOS,state='readonly').pack(fill='x')
+        ttk.Label(f,text='Cercana · 50–150 m orientativos en cada vida, grupos de 5 min.\n'
+                  'Conjunta · solo Nueva partida. Después de morir se usa Vanilla.\n'
+                  'Sin ubicación se busca cerca del primer nacimiento nativo.').pack(anchor='w',pady=6)
+        linea=ttk.Frame(f)
+        linea.pack(fill='x')
+        campos={}
+        for k,t in [('distancia','Al primero (m)'),('ventana','Ventana (s)'),('radio','Radio (m)')]:
+            ttk.Label(linea,text=t).pack(side='left')
+            campos[k]=tk.StringVar(value=d[k])
+            ttk.Entry(linea,textvariable=campos[k],width=6).pack(side='left',padx=3)
+        ttk.Label(f,text='5–20 m al primero · 30–1800 s · radio de búsqueda 30–500 m.\nCon ubicación · un único sorteo entre los puntos marcados.').pack(anchor='w',pady=5)
+        nombres=list(inicio.CATALOGO)
+        puntos=d['puntos'].copy()
+        caja=ttk.Frame(f)
+        caja.pack(fill='both',expand=True)
+        lista=tk.Listbox(caja,selectmode='multiple',exportselection=False,height=11,width=53)
+        sc=ttk.Scrollbar(caja,command=lista.yview)
+        sc.pack(side='right',fill='y')
+        lista.configure(yscrollcommand=sc.set)
+        lista.pack(fill='both',expand=True)
+        for i,n in enumerate(nombres):
+            v=inicio.CATALOGO[n]
+            lista.insert('end',f"{v['categoria']} · {n}   {v['centro']}")
+            if n in d['lugares']: lista.selection_set(i)
+        def agregar(pt):
+            puntos.append(pt)
+            lista.insert('end',f'Personalizado · {pt}')
+            lista.selection_set('end')
+            lista.see('end')
+        for pt in d['puntos']:
+            lista.insert('end',f'Personalizado · {pt}')
+            lista.selection_set('end')
+        def elegir(*args): modo.set(inicio.MODOS[3])
+        lista.bind('<<ListboxSelect>>',elegir)
+        acciones=ttk.Frame(f)
+        acciones.pack(fill='x',pady=5)
+        categorias=list(dict.fromkeys(v['categoria'] for v in inicio.CATALOGO.values()))
+        combo=ttk.Combobox(acciones,values=categorias,state='readonly',width=17)
+        combo.current(0)
+        combo.pack(side='left')
+        def grupo():
+            elegir()
+            for i,n in enumerate(nombres):
+                if inicio.CATALOGO[n]['categoria']==combo.get(): lista.selection_set(i)
+        ttk.Button(acciones,text='Añadir categoría',command=grupo).pack(side='left')
+        ttk.Button(acciones,text='Vaciar',command=lambda:lista.selection_clear(0,'end')).pack(side='left')
+        def leer():
+            sel=lista.curselection()
+            try:
+                numeros={k:int(v.get()) for k,v in campos.items()}
+            except ValueError:
+                raise ValueError('Usa números enteros para distancia, ventana y radio.')
+            return dict(modo=modo.get(),lugares=[n for i,n in enumerate(nombres) if i in sel],
+                puntos=[p for i,p in enumerate(puntos,len(nombres)) if i in sel],
+                **numeros)
+        def mapa():
+            from mapa import Mapa
+            elegir()
+            actual=leer()
+            inicio.validar(dict(actual,modo=inicio.MODOS[2]))
+            def aceptar(pts):
+                if len(actual['puntos'])+len(pts)>30:
+                    raise ValueError('Máximo de 30 puntos personalizados.')
+                for pt in pts: agregar(pt)
+            v=Mapa(top,self.filas(),None,self.servidor() if self.servidor else None,actual,aceptar)
+            top.wait_window(v.top)
+            top.grab_set()
+        def guardar():
+            valor=None
+            if modo.get() in inicio.MODOS[2:]:
+                valor=leer()
+                inicio.validar(valor)
+            self.inicio=valor
+            close.set(modo.get()==inicio.MODOS[1])
+            self.estado.set('Aparición · '+modo.get()+' · '+('Pendiente de aplicar' if self.produccion else 'Pulsa Simular'))
+            top.destroy()
+        pie=ttk.Frame(f)
+        pie.pack(fill='x')
+        for nombre,fn in [('Marcar en mapa…',mapa),('Cancelar',top.destroy),('Aceptar inicio',guardar)]:
+            ttk.Button(pie,text=nombre,command=lambda fn=fn:self.run(fn)).pack(side='left',expand=True,fill='x')
+        top.grab_set()
 
     def elegir(self):
         ruta=filedialog.askopenfilename(parent=self.parent,title='Selecciona un perfil o ensayo',

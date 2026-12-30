@@ -1,3 +1,39 @@
+# MongeCo-op 1.10 · Inicio conjunto y frecuencia de encuentros
+
+## Qué permite afirmar la evidencia
+
+En la configuración histórica revisada, los 49 puntos de los 17 grupos errantes estaban en las franjas X > 12000 o Z < 3550. No hay una serie temporal suficiente de la ruta jugada para atribuir el silencio a una causa única. No se distribuyen datos del anfitrión.
+
+- [PatrolManager](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afc/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/Patrols/PatrolManager.c) evalúa Chance al inicializar la entrada. Una entrada descartada puede faltar toda la sesión. En listas aleatorias se selecciona un punto de partida, no se activa simultáneamente toda la lista.
+- [eAIGroup](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afc/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/eAIGroup.c) convierte ROAMING_LOCAL en ROAMING con preferencia local. Los errantes pueden cambiar de localidad. Los locales aprovechan coberturas y destinos próximos, sin una barrera que los encierre. Ninguno garantiza interceptar la ruta humana.
+- [Activación y ciclo de vida](https://github.com/salutesh/DayZ-Expansion-Scripts/tree/bd99afc/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/Patrols) en Expansion 1.9.88. Intervienen el anillo de activación, los jugadores demasiado cerca, el cupo de categoría y el global. Para la retirada se considera al líder si está disponible. Con 3000 m y 300 s, un grupo lejano puede seguir ocupando plaza. Tras perder un grupo, 900 s de espera pueden superar el tiempo que pasáis en la zona. Un tiroteo entre facciones o contra infectados es plausible. Una eliminación en el registro no identifica al responsable.
+
+## Comparación repetible
+
+En Desarrollo pulsa Simular con cada perfil. Se cuentan referencias dentro de al menos un anillo de civiles o bandidos, sin altura, visibilidad, sorteo, movimientos, tiempo ni cupos. La malla independiente recorre X de 2500 a 12000 y Z de 4500 a 13500 cada 500 m. La muestra costera usa todos los puntos de referencia. Para Vivo se considera el primer punto de cada lista simulada. La plantilla real puede sortear otro. El catálogo favorece a Activo porque se diseñó junto con sus orígenes.
+
+| Muestra | Vivo | Activo |
+|---|---:|---:|
+| Interior | 48/380 | 318/380 |
+| Costa | 46/49 | 48/49 |
+| Centros de inicio | 18/42 | 42/42 |
+
+Activo conserva 3 grupos civiles, 3 solitarios, 2 bandas, 2 militares, 2 guardias y 2 tiradores. Máximos globales de 14 grupos y 27 IA, Persist 0 y activación por IA deshabilitada. Cambia las tres primeras filas a 45 orígenes independientes, probabilidades del 90, 100 y 85 %, activación 450–1450 m, retirada 1850 m y 120 s, reposición 480 s. Militares al 80 %, 600–1550 m, retirada 1950 m y 150 s, reposición 600 s. Puestos y puntería de Vivo sin cambios. Más activadores pueden elevar el coste y el número medio de IA vivas. Vigila también el botín y la repetición de encuentros.
+
+## Inicio y equipo
+
+Los [grupos nativos de Bohemia](https://community.bistudio.com/wiki/DayZ:Player_Spawning_Configuration) rotan por tiempo y pueden reiniciar su contador. El XML carece de una lista de primeras vidas por cuenta y de un compromiso de distancia entre dos personas. Se mantiene la modalidad cercana de 1.9. Para las conjuntas se conserva el XML original y se modifica la posición antes de CreatePlayer en [CreateCharacter](https://github.com/BohemiaInteractive/DayZ-Script-Diff/blob/806f108/scripts/5_mission/mission/missionserver.c) del init.c oficial. Se mantiene el flujo del equipo nativo o individual. Se verifica el hash de la misión gestionada y se recompone desde el original. Para restaurar el original desactiva conjuntamente el inicio especial y los equipos individuales y aplica con copia.
+
+Solo tras archivar storage_1 se crea MongeInicio110.txt en el perfil. El primer nacimiento consume la marca. Se recuerdan hasta cinco identidades en memoria, sin guardarlas en el perfil exportado. No se vuelve a sortear la zona. El reinicio tras el primer nacimiento cierra el grupo. Si nadie ha nacido la marca queda pendiente. No la crees manualmente. Desactivar el inicio conjunto y aplicar cancela la marca pendiente.
+
+Los nombres de las 42 zonas son orientativos. Los centros corresponden a referencias periféricas de mapgrouppos.xml. Los 45 orígenes errantes usan posiciones de eventos de cfgeventspawns.xml, con posibles coincidencias con vehículos o eventos. Ambas listas se comprobaron en las revisiones 814d1ab y 7d5a029 de [Central Economy](https://github.com/BohemiaInteractive/DayZ-Central-Economy). No se colocan humanos deliberadamente en los edificios de referencia. El servidor prueba hasta 32 posiciones por cuenta. Filtra límites, agua, pendiente, zonas peligrosas conocidas de Expansion, [malla peatonal](https://github.com/BohemiaInteractive/DayZ-Script-Diff/blob/806f108/scripts/3_game/ai/aiworld.c), obstáculos, edificios, criaturas y personas próximas. La primera posición deja margen para las demás. El objetivo mínimo de 5 m usa 5,1 m para tolerar redondeos. Si falla el primer puesto se cancela el grupo. Los fallos posteriores solo devuelven esa cuenta al punto nativo. Puede faltar geometría cargada antes de crear al jugador. La malla no certifica una ruta de salida, la ausencia de fuego distante ni los infectados que aparezcan después.
+
+DayZ 1.30.164484, revisión de scripts 128487. [Canteen](https://github.com/BohemiaInteractive/DayZ-Script-Diff/blob/806f108/scripts/4_world/entities/itembase/edible_base/bottle_base/canteen.c) puede adquirir cólera en EEOnCECreate. [ItemBase](https://github.com/BohemiaInteractive/DayZ-Script-Diff/blob/806f108/scripts/4_world/entities/itembase.c) permite asignar agua, llenar al máximo y eliminar agentes. Se comprueba también la salud completa y se descarta la cantimplora si falla la lectura. Se intenta primero la mochila y después el inventario general, al final del conjunto para conservar lo anterior. types.xml comprueba clases, no la distribución de huecos. Falta validar en juego que cabe en ambos conjuntos y que el agua sigue limpia.
+
+## Aceptación
+
+42 pruebas de regresión y 6 de aislamiento con Python 3.12. Cubren edición Tk, mapa con y sin IA, JSON, catálogos, límites, generación de misión, reversión, fallo al crear la marca, preservación de la partida simulada, equipo, informes y aislamiento. No compilan Enforce ni ejecutan DayZ. Sigue H de PRIMERO-LUNA.txt para verificarlo en el anfitrión. La documentación anterior se conserva como historial.
+
 # MongeCo-op 1.9 · Conducta y percepción
 
 ## Chernarus Vivo · versión 1.9

@@ -1,5 +1,6 @@
 """Ensayos locales sin ejecutables, instalación, sockets ni configuración de Producción."""
 import json
+import math
 import tkinter as tk
 from tkinter import ttk, messagebox
 from tkinter.scrolledtext import ScrolledText
@@ -38,6 +39,17 @@ def plantilla():
     return fuentes()[0]
 
 
+def cubierto(pt,rows,puntos):
+    return any(r['desde']<=math.dist(pt,p)<=r['hasta']
+               for r,pts in zip(rows,puntos) if r['faccion'] in ('Civilian','Raiders')
+               for p in pts)
+
+
+def cobertura(rows,puntos):
+    return {nombre:cubierto(lugar['centro'],rows,puntos)
+            for nombre,lugar in pf.inicio.CATALOGO.items()}
+
+
 def simular(datos):
     datos=pf.validar(datos)
     d, n = datos['day'], datos['night']
@@ -50,7 +62,7 @@ def simular(datos):
     mundo = ajustar_mundo({'cfgplayerspawnpoints.xml':SPAWN, 'cfgweather.xml':CLIMA},
                           datos['close'], datos['rain'])
     muestra=plantilla()
-    if datos['level'] in (pf.LIBRE,pf.ia19.VIVO):
+    if datos['level'] in (pf.LIBRE,pf.ia19.VIVO,pf.ACTIVO):
         rows=pf.filas(datos['level'],datos.get('ia'))
         errantes=sum(r['grupos'] for r in rows if r['ruta']=='ROAMING')
         locales=sum(r['ruta']=='ROAMING_LOCAL' for r in rows)
@@ -83,9 +95,29 @@ def simular(datos):
         f"Día ×{d:g}  ·  Noche ×{d*n:g}",
         f"En 10 min reales avanzan {d*10:g} min de día o {d*n*10:g} min de noche.",
         f"Lluvia · {clima}",
-        f"Aparición · {sp.findtext('group_params/lifetime')} s por grupo · "
+        ('Reaparición nativa' if datos.get('inicio') else 'Cercana' if datos['close'] else 'Vanilla')+
+        f" · {sp.findtext('group_params/lifetime')} s por grupo · "
         f"{sp.findtext('spawn_params/min_dist_player')}–{sp.findtext('spawn_params/max_dist_player')} m orientativos",
         '']
+    if datos['level'] in (pf.ia19.VIVO,pf.ACTIVO):
+        import mapa
+        obj,edificios,_=mapa.fuentes()
+        puntos=mapa.candidatos(rows,obj,edificios)
+        alcance=cobertura(rows,puntos)
+        def cubiertos(muestra):
+            return sum(cubierto(pt,rows,puntos) for pt in muestra)
+        rejilla=[(x,z) for x in range(2500,12001,500) for z in range(4500,13501,500)]
+        costa=[(p[0],p[2]) for g in obj['Patrols'] if g['Behaviour']=='ROAMING' for p in g['Waypoints']]
+        resumen.extend([f'Cobertura errante · {sum(alcance.values())}/{len(alcance)} centros del catálogo',
+            f'Malla interior · {cubiertos(rejilla)}/{len(rejilla)}    Costa · {cubiertos(costa)}/{len(costa)}',
+            'Solo geometría de civiles y bandidos. Puede haber cupos ocupados, bajas o descartes por probabilidad.',
+            'Sin cobertura estimada · '+(', '.join(k for k,v in alcance.items() if not v) or 'ninguno'),''])
+    if 'inicio' in datos:
+        d0=datos['inicio']
+        resumen.extend([f"{d0['modo']} · solo en mundo nuevo · {d0['ventana']} s · {d0['distancia']} m al primero · radio {d0['radio']} m",
+                        'Después, nacimiento nativo. Un único sorteo para todo el grupo.',
+                        ', '.join(d0['lugares']+[str(pt) for pt in d0['puntos']]) if d0['modo']==pf.inicio.MODOS[3] else 'Zona del primer nacimiento'])
+        archivos['Inicio conjunto.json']=d0
     if 'vision' in datos:
         archivos['AISettings · solo cambios']={pf.ia19.NOCHE:datos['vision']}
         resumen.append('Visión nocturna global · 0 / 1 · %d / %d m'%(datos['vision']['0'],datos['vision']['1']))
@@ -195,6 +227,7 @@ def panel(root, editor, cambiar):
         estado.set('Simulación completada · Elige un archivo en el desplegable para inspeccionarlo.')
 
     def cargar(data):
+        barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
         barra.jugadores=data.get("jugadores",{})
         barra.ia=data.get("ia")
@@ -233,8 +266,8 @@ def panel(root, editor, cambiar):
             combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
     boton('Personalizar equipo…',editar)
     boton('Por jugador…',lambda:jugadores.editor(root,barra,editor))
-    for k,titulo in [('close','Aparición cercana'),('rain','Lluvia reducida')]:
-        ttk.Checkbutton(izq,text=titulo,variable=variables[k]).pack(anchor='w')
+    boton('Aparición humana…',lambda:barra.apariciones(variables['close']))
+    ttk.Checkbutton(izq,text='Lluvia reducida',variable=variables['rain']).pack(anchor='w')
     for k,titulo in [('day','Día ×'),('night','Noche adicional ×')]:
         fila=ttk.Frame(izq)
         fila.pack(fill='x',pady=2)

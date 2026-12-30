@@ -1,0 +1,464 @@
+{
+  "NWAF": {
+    "categoria": "Aeródromos",
+    "centro": [
+      3858,
+      9899
+    ],
+    "origen": [
+      4755,
+      10482
+    ]
+  },
+  "Krasnostav": {
+    "categoria": "Aeródromos",
+    "centro": [
+      11932,
+      13198
+    ],
+    "origen": [
+      11839,
+      12367
+    ]
+  },
+  "Balota": {
+    "categoria": "Aeródromos",
+    "centro": [
+      4408,
+      2694
+    ],
+    "origen": [
+      4962,
+      2423
+    ]
+  },
+  "Tisy": {
+    "categoria": "Bases militares",
+    "centro": [
+      2302,
+      14840
+    ],
+    "origen": [
+      1653,
+      14210
+    ]
+  },
+  "Kamensk": {
+    "categoria": "Bases militares",
+    "centro": [
+      8470,
+      13965
+    ],
+    "origen": [
+      7735,
+      14835
+    ]
+  },
+  "Vybor militar": {
+    "categoria": "Bases militares",
+    "centro": [
+      3719,
+      7887
+    ],
+    "origen": [
+      4308,
+      8578
+    ]
+  },
+  "Zelenogorsk": {
+    "categoria": "Ciudades",
+    "centro": [
+      3117,
+      4966
+    ],
+    "origen": [
+      2731,
+      5361
+    ]
+  },
+  "Severograd": {
+    "categoria": "Ciudades",
+    "centro": [
+      8502,
+      12084
+    ],
+    "origen": [
+      8003,
+      12563
+    ]
+  },
+  "Novodmitrovsk": {
+    "categoria": "Ciudades",
+    "centro": [
+      10886,
+      14710
+    ],
+    "origen": [
+      11582,
+      14659
+    ]
+  },
+  "Chernogorsk": {
+    "categoria": "Ciudades",
+    "centro": [
+      6418,
+      3163
+    ],
+    "origen": [
+      6559,
+      2497
+    ]
+  },
+  "Elektrozavodsk": {
+    "categoria": "Ciudades",
+    "centro": [
+      9774,
+      2516
+    ],
+    "origen": [
+      10472,
+      2298
+    ]
+  },
+  "Berezino": {
+    "categoria": "Ciudades",
+    "centro": [
+      12950,
+      9368
+    ],
+    "origen": [
+      12198,
+      9544
+    ]
+  },
+  "Stary Sobor": {
+    "categoria": "Interior",
+    "centro": [
+      5467,
+      7888
+    ],
+    "origen": [
+      6063,
+      7767
+    ]
+  },
+  "Novy Sobor": {
+    "categoria": "Interior",
+    "centro": [
+      7214,
+      8256
+    ],
+    "origen": [
+      7058,
+      7663
+    ]
+  },
+  "Gorka": {
+    "categoria": "Interior",
+    "centro": [
+      10253,
+      8913
+    ],
+    "origen": [
+      9534,
+      8809
+    ]
+  },
+  "Vybor": {
+    "categoria": "Interior",
+    "centro": [
+      4245,
+      9193
+    ],
+    "origen": [
+      3752,
+      8903
+    ]
+  },
+  "Novaya": {
+    "categoria": "Interior",
+    "centro": [
+      3446,
+      12323
+    ],
+    "origen": [
+      3412,
+      13009
+    ]
+  },
+  "Cruce de Kabanino": {
+    "categoria": "Interior",
+    "centro": [
+      4571,
+      9251
+    ],
+    "origen": [
+      5339,
+      8617
+    ]
+  },
+  "Mogilevka": {
+    "categoria": "Interior",
+    "centro": [
+      8143,
+      5039
+    ],
+    "origen": [
+      7548,
+      5164
+    ]
+  },
+  "Dolina": {
+    "categoria": "Interior",
+    "centro": [
+      11688,
+      6964
+    ],
+    "origen": [
+      11181,
+      6602
+    ]
+  },
+  "Krasnostav pueblo": {
+    "categoria": "Interior",
+    "centro": [
+      10903,
+      12558
+    ],
+    "origen": [
+      11120,
+      11950
+    ]
+  },
+  "Polana": {
+    "categoria": "Interior",
+    "centro": [
+      10968,
+      8592
+    ],
+    "origen": [
+      10666,
+      8085
+    ]
+  },
+  "Zub": {
+    "categoria": "Castillos",
+    "centro": [
+      6303,
+      6095
+    ],
+    "origen": [
+      6754,
+      5596
+    ]
+  },
+  "Rog": {
+    "categoria": "Castillos",
+    "centro": [
+      11576,
+      4676
+    ],
+    "origen": [
+      12039,
+      3612
+    ]
+  },
+  "Devils Castle": {
+    "categoria": "Castillos",
+    "centro": [
+      6889,
+      10863
+    ],
+    "origen": [
+      7179,
+      11328
+    ]
+  },
+  "Krona": {
+    "categoria": "Castillos",
+    "centro": [
+      1635,
+      9857
+    ],
+    "origen": [
+      1567,
+      8987
+    ]
+  },
+  "Berezino sur": {
+    "categoria": "Hospitales",
+    "centro": [
+      11340,
+      9194
+    ],
+    "origen": [
+      11954,
+      9003
+    ]
+  },
+  "Solnichniy": {
+    "categoria": "Industria",
+    "centro": [
+      12720,
+      6323
+    ],
+    "origen": [
+      13377,
+      6292
+    ]
+  },
+  "Polígono de Cherno": {
+    "categoria": "Industria",
+    "centro": [
+      8137,
+      3144
+    ],
+    "origen": [
+      7481,
+      3175
+    ]
+  },
+  "Svetlojarsk": {
+    "categoria": "Costa",
+    "origen": [
+      13834,
+      13230
+    ],
+    "centro": [
+      13309,
+      12877
+    ]
+  },
+  "Kamyshovo": {
+    "categoria": "Costa",
+    "origen": [
+      12052,
+      3483
+    ],
+    "centro": [
+      11412,
+      4026
+    ]
+  },
+  "Nizhnoye": {
+    "categoria": "Costa",
+    "origen": [
+      12944,
+      8180
+    ],
+    "centro": [
+      12315,
+      8327
+    ]
+  },
+  "Prigorodki": {
+    "categoria": "Costa",
+    "origen": [
+      8605,
+      2625
+    ],
+    "centro": [
+      9199,
+      2337
+    ]
+  },
+  "Tulga": {
+    "categoria": "Pueblos",
+    "origen": [
+      12896,
+      4453
+    ],
+    "centro": [
+      12728,
+      5133
+    ]
+  },
+  "Staroye": {
+    "categoria": "Pueblos",
+    "origen": [
+      10121,
+      5466
+    ],
+    "centro": [
+      9430,
+      5824
+    ]
+  },
+  "Sosnovka": {
+    "categoria": "Pueblos",
+    "origen": [
+      2734,
+      6626
+    ],
+    "centro": [
+      2058,
+      6278
+    ]
+  },
+  "Msta": {
+    "categoria": "Pueblos",
+    "origen": [
+      11262,
+      5491
+    ],
+    "centro": [
+      11212,
+      4757
+    ]
+  },
+  "Kozlovka": {
+    "categoria": "Pueblos",
+    "origen": [
+      4391,
+      4582
+    ],
+    "centro": [
+      4386,
+      3942
+    ]
+  },
+  "Khelm": {
+    "categoria": "Pueblos",
+    "origen": [
+      12252,
+      10592
+    ],
+    "centro": [
+      12289,
+      11441
+    ]
+  },
+  "Krasnoye": {
+    "categoria": "Pueblos",
+    "origen": [
+      6361,
+      15022
+    ],
+    "centro": [
+      6524,
+      14412
+    ]
+  },
+  "Grishino": {
+    "categoria": "Pueblos",
+    "origen": [
+      5960,
+      10147
+    ],
+    "centro": [
+      5623,
+      10759
+    ]
+  },
+  "Lopatino": {
+    "categoria": "Pueblos",
+    "origen": [
+      2798,
+      9871
+    ],
+    "centro": [
+      2193,
+      9646
+    ]
+  }
+}

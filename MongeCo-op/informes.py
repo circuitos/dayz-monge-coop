@@ -60,7 +60,7 @@ def resumen(a,d,codigo):
     fallos=0
     leido=False
     picos={}
-    eventos={'Spawning ':0,'Despawning ':0}
+    eventos={'Spawning ':0,'Despawning ':0,'bots were wiped out':0}
     fuente=None
     errores=0
     for p,k in registros(a):
@@ -92,7 +92,7 @@ def resumen(a,d,codigo):
                         g.update({'Patrullas · '+x:v for x,v in c.items()})
                         for nombre,v in g.items():
                             picos[nombre]=max(picos.get(nombre,0),int(v))
-                    if '[AI ' in line and 'pawning ' in line:
+                    if '[AI ' in line and any(k in line for k in eventos):
                         tipo='Expansion' if p.parent!=a.profile else p.suffix.lower()
                         if fuente is None:
                             fuente=tipo
@@ -133,7 +133,9 @@ def resumen(a,d,codigo):
               'Lectura de AIPatrolSettings detectada' if leido else 'Lectura de AIPatrolSettings sin confirmar',
               f'Líneas de posible error en el RPT · {fallos}. Revisa el registro para conocer su causa.'])
     if fuente:
-        r.append('Eventos de aparición y retirada · %d y %d (%s)'%(*eventos.values(),fuente))
+        altas,bajas,eliminadas=eventos.values()
+        r.append(f'Eventos de aparición y retirada · {altas} y {bajas} ({fuente})')
+        r.append(f'Patrullas eliminadas según el registro · {eliminadas}. Se desconoce la causa.')
     if 'IA vivas' not in picos:
         r.append('Sin recuento global. Revisa AIPatrol y AIObjectPatrol en LogsSettings.json.')
     r+=['Los máximos pueden corresponder a momentos distintos. Evita sumarlos.',

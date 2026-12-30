@@ -1,0 +1,26 @@
+{
+  "formato": "MongeCo-op/1.10",
+  "partida": {
+    "level": "Chernarus Activo",
+    "day": "4.0",
+    "night": "2.0",
+    "gear": "Vanilla",
+    "close": false,
+    "rain": true,
+    "custom": {},
+    "inicio": {
+      "modo": "Conjunta en ubicación",
+      "distancia": 9,
+      "ventana": 300,
+      "radio": 150,
+      "lugares": [
+        "Stary Sobor",
+        "Novy Sobor",
+        "Gorka",
+        "Vybor",
+        "Grishino"
+      ],
+      "puntos": []
+    }
+  }
+}

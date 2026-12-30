@@ -1,5 +1,7 @@
 """Mapa local opcional de orígenes, sin acceso a red ni ubicación de jugadores."""
 import copy
+import math
+import inicio
 import json
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -78,9 +80,24 @@ def candidatos(rows,obj,edificios):
     return [r.get('puntos',pts[i]) for i,r in enumerate(rows)]
 
 
+def riesgo(pt,radio,rows,pts):
+    nivel=0
+    for fila,origenes in zip(rows,pts):
+        amenaza=fila.get('conducta',{}).get('ThreatDistanceLimit')
+        for origen in origenes:
+            d=math.dist(pt,origen)
+            if d<=radio+(amenaza or 0): return 2
+            if d+radio>=fila['desde'] and d-radio<=fila['hasta']: nivel=1
+    return nivel
+
+
 class Mapa:
-    def __init__(self,parent,rows,aceptar,server=None):
-        pf.exigir(rows,'Crea antes una fila en Facciones y patrullas.')
+    def __init__(self,parent,rows,aceptar,server=None,config=None,marcar=None):
+        self.marcar=marcar
+        self.nuevos=[]
+        self.humanos=inicio.centros(config) if config and config['modo']==inicio.MODOS[3] else []
+        self.radio=config['radio'] if config else 0
+        pf.exigir(rows or marcar or self.humanos,'Crea una fila o selecciona ubicaciones de inicio.')
         self.obj,self.edif,fuente=fuentes(server)
         self.rows=copy.deepcopy(rows)
         self.original=copy.deepcopy(rows)
@@ -125,7 +142,7 @@ class Mapa:
         self.combo=ttk.Combobox(panel,width=31,state='readonly',values=[
             f"{i+1} · {r.get('conducta',{}).get('rol',pf.FACCIONES[r['faccion']][0])} · {'En posición' if r['faccion']==pf.SNIPER_ROLE or r.get('conducta',{}).get('puesto')=='Mantener posición' else pf.RUTAS[r['ruta']]}" for i,r in enumerate(rows)])
         self.combo.grid(row=0,sticky='ew')
-        self.combo.current(0)
+        if rows: self.combo.current(0)
         self.combo.bind('<<ComboboxSelected>>',self.cambiar)
         self.estado=tk.StringVar()
         ttk.Label(panel,textvariable=self.estado,wraplength=275).grid(row=1,sticky='w',pady=4)
@@ -162,7 +179,14 @@ class Mapa:
             fila.grid(row=9+n,sticky='ew')
             for label,fn in items:
                 ttk.Button(fila,text=label,command=fn).pack(side='left',expand=True,fill='x')
-        ttk.Label(panel,text='Clic en el mapa para añadir. Arrastra un punto de la fila activa para moverlo. Botón derecho para desplazar. Rueda para acercar.',wraplength=265).grid(row=12,pady=4)
+        if marcar or not rows:
+            for widget in panel.grid_slaves():
+                if int(widget.grid_info()['row'])>=8: widget.grid_remove()
+        if marcar:
+            ttk.Button(panel,text='Deshacer punto humano',command=self.deshacer_inicio).grid(row=9,sticky='ew')
+        if marcar or self.humanos:
+            tk.Label(clave,text='◆ Inicio    blanco · sin cruce    ámbar · activación    rojo · posible amenaza',fg='white',bg='#132e32').pack(side='left')
+        ttk.Label(panel,text='Clic para añadir centros humanos. Acepta el mapa y después el inicio.' if marcar else 'Clic en el mapa para añadir. Arrastra un punto de la fila activa para moverlo. Botón derecho para desplazar. Rueda para acercar.',wraplength=265).grid(row=12,pady=4)
         self.info=tk.StringVar(value='Orígenes posibles · no muestra IA en vivo')
         pie=ttk.Frame(t,padding=4)
         pie.grid(row=3,columnspan=2,sticky='ew')
@@ -233,7 +257,7 @@ class Mapa:
         self.cv.yview_moveto((v-y)/max(self.size,self.cv.winfo_height()))
 
     def centrar(self):
-        if self.pts[self.indice]:
+        if self.rows and self.pts[self.indice]:
             self.enfocar(self.pts[self.indice][self.seleccion],self.cv.winfo_width()/2,self.cv.winfo_height()/2)
 
     def escala(self,paso,e=None):
@@ -265,6 +289,10 @@ class Mapa:
         self.dibujar()
 
     def refrescar(self):
+        if not self.rows:
+            self.estado.set('Sin patrullas')
+            self.dibujar()
+            return
         i=self.indice
         r=self.rows[i]
         self.combo.current(i)
@@ -298,7 +326,7 @@ class Mapa:
                 u,v=self.xy([x,z])
                 c.create_text(u+1,v+1,text=nom,fill='black',font=('Segoe UI',9,'bold'))
                 c.create_text(u,v,text=nom,fill='#fdf7df',font=('Segoe UI',9,'bold'))
-        if self.anillos.get()!='Sin radios':
+        if self.rows and self.anillos.get()!='Sin radios':
             for j,pt in enumerate(self.pts[self.indice]):
                 if self.anillos.get()=='Seleccionado' and j!=self.seleccion:continue
                 x,y=self.xy(pt)
@@ -321,7 +349,27 @@ class Mapa:
                     c.create_rectangle(x-28,y-28,x+28,y-9,fill='#112926',outline='white')
                     c.create_text(x,y-18,text=f'{i+1} · {j+1}',fill='white',font=('Segoe UI',10,'bold'))
 
+        for pt in self.humanos+self.nuevos:
+            x,y=self.xy(pt)
+            r=self.radio*self.size/LADO
+            color=('white','#ffbf28','#ff344e')[riesgo(pt,self.radio,self.rows,self.pts)]
+            c.create_oval(x-r,y-r,x+r,y+r,outline=color,width=2,dash=(4,2))
+            c.create_polygon(x,y-8,x+8,y,x,y+8,x-8,y,fill=color,outline='black',width=2,tags='inicio')
+
+    def deshacer_inicio(self):
+        if self.nuevos:
+            self.nuevos.pop()
+            self.dibujar()
+
     def pulsar(self,e):
+        if self.marcar:
+            pt=self.coord(e)
+            if not all(0<v<LADO for v in pt): return self.aviso('Marca dentro de Chernarus.')
+            if pt in self.humanos+self.nuevos: return self.aviso('Punto repetido.')
+            self.nuevos.append(pt)
+            self.dibujar()
+            return
+        if not self.rows: return
         x,y=self.cv.canvasx(e.x),self.cv.canvasy(e.y)
         def dist(p):
             u,v=self.xy(p)
@@ -406,6 +454,11 @@ class Mapa:
             self.refrescar()
 
     def guardar(self):
+        if self.marcar:
+            try: self.marcar(self.nuevos)
+            except ValueError as exc: return self.aviso(str(exc))
+            self.top.destroy()
+            return
         try:
             rows=pf.filas(pf.LIBRE,self.rows)
             pf.patrullas(self.obj,pf.LIBRE,rows)
@@ -415,7 +468,7 @@ class Mapa:
         self.top.destroy()
 
     def cancelar(self):
-        if self.rows==self.original or messagebox.askyesno('Mapa','¿Descartar las ediciones del mapa?',parent=self.top):
+        if (not self.nuevos and self.rows==self.original) or messagebox.askyesno('Mapa','¿Descartar las ediciones del mapa?',parent=self.top):
             self.top.destroy()
 
 

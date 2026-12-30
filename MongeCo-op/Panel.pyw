@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.9   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.10   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -117,6 +117,7 @@ def produccion(w):
     cuentas={}
     def cargar(data):
         data=pf.validar(data)
+        barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
         barra.jugadores=data.get('jugadores',{})
         barra.ia=data.get('ia')
@@ -175,6 +176,9 @@ def produccion(w):
         except Exception:
             stopped()
             if not ruta.exists():
+                import inicio
+                if a.settings().get('inicio'):
+                    (a.profile/inicio.MARCA).unlink(missing_ok=True)
                 (copia/'storage_1-original').rename(ruta)
             raise
         return str(resultado)+' · Copia anterior '+copia.name
@@ -210,6 +214,10 @@ def produccion(w):
             aviso+='Se actualizará la visibilidad nocturna global de Expansion.\n'
         if cuentas!=a.cuentas():
             cambios+='\nCambian las cuentas locales. Comprueba las plazas en Por jugador.'
+        if d.get('inicio'):
+            aviso+='Inicio conjunto en init.c · solo se activa con Nueva partida. Reapariciones vanilla.\n'
+        elif a.settings().get('inicio'):
+            aviso+='Se retirará el inicio conjunto de init.c.\n'
         if d.get('jugadores') or a.settings().get('jugadores'):
             aviso+='Se actualizará init.c para nuevas vidas. Revisa las plazas.\n'
         if opciones.confirmar(w,aviso,cambios):
@@ -243,7 +251,7 @@ def produccion(w):
     combo=ttk.Combobox(body,textvariable=level,values=pf.NIVELES,state='readonly',width=19)
     combo.grid(row=5,column=1,sticky='w')
     combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
-    ttk.Checkbutton(body,text='Aparición cercana de personajes nuevos',variable=close).grid(row=6,column=1,sticky='w')
+    ttk.Button(body,text='Aparición humana…',command=lambda:run(lambda:barra.apariciones(close))).grid(row=6,column=1,sticky='w')
     ttk.Checkbutton(body,text='Lluvia reducida',variable=rain).grid(row=7,column=1,sticky='w')
     ttk.Button(body,text='3   Aplicar',command=lambda:run(apply)).grid(row=5,column=2,rowspan=3,sticky='ew')
     row(8,'Equipo común')
@@ -342,7 +350,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.9   /   Desarrollo')
+    root.title('MongeCo-op 1.10   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

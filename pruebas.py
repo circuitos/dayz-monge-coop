@@ -58,7 +58,9 @@ class Pruebas(unittest.TestCase):
                 return tipos,item['LoadBalancingCategories'],item['Enabled']
             self.assertEqual(por_categoria(instalado),por_categoria(ejemplo))
             reales=[p['Waypoints'][0][0] for p in m.read(a.ai)['Patrols'] if p['Behaviour']=='ROAMING']
-            if reales: self.assertEqual(sorted(reales),list(range(11)))
+            if d['level']==pf.ACTIVO:
+                self.assertEqual(len(reales),45)
+            elif reales: self.assertEqual(sorted(reales),list(range(11)))
         d=pf.importar(pf.BIB/'Frontera.json')
         a.apply(**d)
         self.assertEqual(pf.totales(d['ia']),(4,8,17))
@@ -447,6 +449,106 @@ class Pruebas(unittest.TestCase):
         for v in ('3.00 GiB','error en el RPT · 1','AIPatrolSettings detectada'):
             self.assertIn(v,t)
         self.assertEqual(seguimiento.extraer('Sniper Patrol category patrol count: 2')[1],{'Sniper Patrol':'2'})
+
+    def test_inicio_mundo(self):
+        import inicio,perfiles as pf
+        a=self.a
+        d=pf.importar(pf.BASE/'Ejemplos/Inicio-interior.json')
+        d['level']='Equilibrado'
+        base=(a.m/'init.c').read_bytes()
+        marca=a.profile/inicio.MARCA
+        mundo=a.m/'storage_1'
+        mundo.mkdir()
+        (mundo/'players.db').write_bytes(b'prueba')
+        a.apply(**d)
+        self.assertFalse(marca.exists())
+        self.assertEqual((a.src/'cfgplayerspawnpoints.xml').read_bytes(),(a.m/'cfgplayerspawnpoints.xml').read_bytes())
+        codigo=(a.m/'init.c').read_text('utf8')
+        self.assertLess(codigo.index('pos = MongeInicio'),codigo.index('GetGame().CreatePlayer'))
+        self.assertNotIn('SetPosition(',codigo)
+        self.assertNotIn('@',codigo)
+        self.assertEqual(codigo.count('GetRandomElement()'),1)
+        for t in ('DeleteFile(marca)','m_MongeVistos.Find(cuenta)','>= 5','300 * 1000',
+                  'SurfaceIsSea','SurfaceIsPond','SampleNavmeshPosition','IsBoxCollidingGeometry',
+                  'IsDayZCreature','IsBuilding','IsPointInside','return original;'):
+            self.assertIn(t,codigo)
+        a.apply(**d)
+        self.assertEqual((a.m/'init.c').read_text('utf8'),codigo)
+        copia=a.nueva_partida(a.ultima_copia)
+        self.assertTrue(marca.exists())
+        self.assertFalse(mundo.exists())
+        a.restore(copia)
+        self.assertFalse(marca.exists())
+        self.assertEqual((mundo/'players.db').read_bytes(),b'prueba')
+        a.apply('Equilibrado',True,True)
+        self.assertEqual((a.m/'init.c').read_bytes(),base)
+
+    def test_inicio_fallo(self):
+        import inicio
+        a=self.a
+        a.apply('Equilibrado',False,True,inicio=inicio.defecto())
+        mundo=a.m/'storage_1'
+        mundo.mkdir()
+        with patch.object(Path,'touch',side_effect=OSError),self.assertRaises(OSError):
+            a.nueva_partida()
+        self.assertTrue(mundo.exists())
+        (a.m/'init.c').write_text('cambios externos')
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
+        self.assertEqual((a.m/'init.c').read_text(),'cambios externos')
+
+    def test_inicio_equipo(self):
+        import inicio,jugadores as j
+        a=self.a
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        plazas={k:dict(gear=g,custom={}) for k,g in zip(j.PLAZAS,[j.VSD,j.DMR])}
+        ids={k:str(76561197960265729+i) for i,k in enumerate(plazas)}
+        a.apply('Equilibrado',False,True,inicio=inicio.defecto(),jugadores=plazas,cuentas=ids)
+        p=a.m/'init.c'
+        codigo=p.read_text('utf8')
+        for s in ('agua.SetHealth01','agua.SetLiquidType(LIQUID_WATER)','agua.SetQuantityMax()',
+                  'agua.RemoveAllAgents()','agua.GetAgents()','agua.GetQuantityMax()','ObjectDelete(agua)'):
+            self.assertEqual(codigo.count(s),2)
+        self.assertIn('MongeInicio',codigo)
+        self.assertNotIn('zonas.GetRandomElement()',codigo)
+        a.apply('Equilibrado',False,True,inicio=inicio.defecto())
+        self.assertNotIn('MongeCrear',p.read_text('utf8'))
+        self.assertIn('MongeInicio',p.read_text('utf8'))
+
+    def test_catalogo_ce(self):
+        import inicio,xml.etree.ElementTree as ET
+        centros={tuple(round(float(x)) for x in p.get('pos').split()[::2])
+                 for p in ET.parse(CE/'mapgrouppos.xml').getroot()}
+        eventos={(round(float(p.get('x'))),round(float(p.get('z'))))
+                 for p in ET.parse(CE/'cfgeventspawns.xml').iter('pos') if p.get('x') and p.get('z')}
+        import perfiles as pf
+        for fila in pf.filas(pf.ACTIVO)[:3]:
+            for pt in fila['puntos']: self.assertIn(tuple(pt),eventos)
+        for lugar in inicio.CATALOGO.values():
+            self.assertIn(tuple(lugar['centro']),centros)
+            self.assertIn(tuple(lugar['origen']),eventos)
+
+    def test_activo(self):
+        import perfiles as pf,simulador as sim,mapa
+        obj,edif,_=mapa.fuentes()
+        rows=pf.filas(pf.ACTIVO)
+        self.assertEqual(pf.totales(rows),(4,14,27))
+        self.assertEqual(pf.patrullas(obj,pf.ACTIVO),pf.patrullas(obj,pf.LIBRE,rows))
+        puntos=mapa.candidatos(rows,obj,edif)
+        self.assertEqual(len(set(map(tuple,sum(puntos[:3],[])))),45)
+        self.assertTrue(all(sim.cobertura(rows,puntos).values()))
+        self.assertFalse(any(mapa.riesgo(v['centro'],150,rows,puntos)==2 for v in pf.inicio.CATALOGO.values()))
+        self.assertEqual(mapa.riesgo(puntos[1][0],150,rows,puntos),2)
+        self.assertIn('18/42',sim.simular(dict(sim.INICIO,level=pf.ia19.VIVO))['Resumen'])
+
+    def test_bajas_ia(self):
+        import informes
+        a=self.a
+        d=informes.preparar(a)
+        (a.profile/'script.log').write_text('[AI Patrol 001] bots were wiped out secreto')
+        t=informes.resumen(a,d,0)
+        self.assertIn('eliminadas según el registro · 1',t)
+        self.assertNotIn('secreto',t)
 
     def test_chernarus_vivo(self):
         import conducta as c,perfiles as pf,simulador as sim,mapa

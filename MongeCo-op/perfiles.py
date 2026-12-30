@@ -4,12 +4,28 @@ import json
 from pathlib import Path
 import equipo
 import jugadores
+import inicio
 import conducta as ia19
 
 BASE = Path(__file__).resolve().parent
 BIB = BASE/'Configuraciones'
 LEVELS = {'Exploración':(2,1,1,.20),'Equilibrado':(3,3,2,.32),'Intenso':(4,3,3,.44)}
-NIVELES=[*LEVELS,ia19.VIVO]
+ACTIVO='Chernarus Activo'
+NIVELES=[*LEVELS,ia19.VIVO,ACTIVO]
+
+
+def activo():
+    rows=ia19.vivo(fila)
+    puntos=[v['origen'] for v in inicio.CATALOGO.values()]
+    # Refuerzo costero de cfgeventspawns.xml para las salidas nativas.
+    puntos.extend([[13059,7051],[9896,1842],[14026,14267]])
+    for i,r in enumerate(rows[:3]):
+        r.update(puntos=puntos[i::3],prob=(90,100,85)[i],desde=450,hasta=1450,
+                 retirada=1850,espera=120,reaparicion=480)
+    rows[3].update(desde=600,hasta=1550,retirada=1950,espera=150,reaparicion=600)
+    return rows
+
+
 LIBRE = 'A medida'
 SNIPER_ROLE='Sniper Patrol'
 SNIPER_LOADOUT='MongeSniperPatrolLoadout'
@@ -45,9 +61,9 @@ def fila(fac,grupos=1,precision=32):
 
 
 def filas(level,ia=None):
-    if level==ia19.VIVO:
+    if level in (ia19.VIVO,ACTIVO):
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
-        return filas(LIBRE,ia19.vivo(fila))
+        return filas(LIBRE,activo() if level==ACTIVO else ia19.vivo(fila))
     if level in LEVELS:
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
         a,b,c,p=LEVELS[level]
@@ -92,7 +108,10 @@ def resumen(rows):
 def validar(datos):
     d=copy.deepcopy(datos)
     claves={'level','gear','day','night','rain','close','custom'}
-    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    if 'inicio' in d:
+        inicio.validar(d['inicio'])
+        exigir(d['close'] is False,'El inicio conjunto requiere reapariciones vanilla.')
     if 'vision' in d: ia19.validar_noche(d['vision'])
     jugadores.validar(d.get('jugadores',{}))
     filas(d['level'],d.get('ia'))
@@ -117,7 +136,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -134,6 +153,7 @@ def exportar(path,datos):
     if any(r['faccion']==SNIPER_ROLE for r in d.get('ia') or []) or any(v['gear']==jugadores.CLAUX for v in d.get('jugadores',{}).values()): version='MongeCo-op/1.8'
     if d['level']==ia19.VIVO or 'vision' in d or any('conducta' in r or r['saqueo'] not in ('DEFAULT','ALL') for r in d.get('ia',[])):
         version='MongeCo-op/1.9'
+    if 'inicio' in d or d['level']==ACTIVO: version='MongeCo-op/1.10'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
@@ -145,6 +165,8 @@ def diferencias(a,b):
         d=validar(d)
         out=dict(Perfil=d['level'],Día=d['day'],Noche=d['night'],Lluvia=d['rain'],
                  Cercanía=d['close'],Equipo=d['gear'])
+        if 'inicio' in d:
+            for k,v in d['inicio'].items(): out['Inicio · '+k]=v
         if d['gear']==equipo.CUSTOM:
             out.update({equipo.SLOTS[k]:v for k,v in d['custom'].items()})
         out['Visión nocturna global']=str(d.get('vision','Original'))
@@ -196,7 +218,7 @@ def patrullas(obj,level,ia=None,vista=False):
         origen=origen[::2]+origen[1::2]
         for (i,r),n in zip(subset,cupos):
             fac=r['faccion']
-            cat=FACCIONES[fac][0]+('_'+str(i) if level in (LIBRE,ia19.VIVO) else '')
+            cat=FACCIONES[fac][0]+('_'+str(i) if level in (LIBRE,ia19.VIVO,ACTIVO) else '')
             caps[cat]=tope(r['grupos'])
             bases=origen[:n]
             if 'puntos' in r:

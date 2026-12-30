@@ -73,6 +73,48 @@ class Modos(unittest.TestCase):
         (sim.CARPETA/nombre).write_text('{}')
         with self.assertRaises(ValueError): sim.recuperar(nombre)
 
+    def test_perfil_inicio(self):
+        import perfiles as pf,inicio
+        d=pf.importar(pf.BASE/'Ejemplos/Inicio-interior.json')
+        d['inicio']['puntos']=[[5000,6900]]
+        ruta=self.base/'inicio.json'
+        pf.exportar(ruta,d)
+        self.assertEqual(pf.importar(ruta),d)
+        self.assertEqual(sim.recuperar(sim.guardar(d)),d)
+        self.assertIn('42/42',sim.simular(d)['Resumen'])
+        for cambio in (dict(ventana=True),dict(distancia=0),dict(radio=501),dict(lugares=['Otra']),
+                       dict(puntos=[[0,1]]),dict(puntos=[[1,1],[1,1]]),dict(lugares=[],puntos=[]),
+                       dict(puntos=[['texto',22]]),dict(cuenta='local')):
+            with self.assertRaises(ValueError): pf.validar(dict(d,inicio=dict(d['inicio'],**cambio)))
+        with self.assertRaises(ValueError): pf.validar(dict(d,close=True))
+
+    def test_mapa_humano(self):
+        import inicio,mapa,opciones
+        from types import SimpleNamespace
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        nivel=tk.StringVar(value='Equilibrado')
+        cerca=tk.BooleanVar(value=True)
+        barra=opciones.Barra(root,tk.Frame(root),nivel,None,None,tk.StringVar())
+        barra.apariciones(cerca)
+        botones={b.cget('text'):b for b in widgets(root) if b.winfo_class()=='TButton'}
+        botones['Añadir categoría'].invoke()
+        botones['Aceptar inicio'].invoke()
+        self.assertFalse(cerca.get())
+        self.assertEqual(len(barra.inicio['lugares']),3)
+        resultado=[]
+        for filas in ([],barra.filas()):
+            v=mapa.Mapa(root,filas,None,None,barra.inicio,resultado.append)
+            v.top.update()
+            self.assertEqual(len(v.cv.find_withtag('inicio')),3)
+            x,y=v.xy([6000,7000])
+            v.pulsar(SimpleNamespace(x=x,y=y))
+            self.assertEqual(len(v.cv.find_withtag('inicio')),4)
+            self.assertEqual(v.rows,filas)
+            v.guardar()
+            self.assertEqual(len(resultado[-1]),1)
+
     def test_panel_aislado(self):
         ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
         rt=tk.Tk()

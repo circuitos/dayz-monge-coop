@@ -1,6 +1,7 @@
 """MongeCo-op • instalación local para una biblioteca de Steam personal."""
 import tempfile
 import equipo
+import inicio as nacimientos
 import os, json, shutil, subprocess, re, secrets, copy
 from pathlib import Path
 from datetime import datetime
@@ -255,7 +256,15 @@ class Missions {
               inventario(origen)==inventario(duplicado),'Copia sin verificar. Se mantiene la partida.')
         self.almacenamiento()
         stopped()
+        marca=self.profile/nacimientos.MARCA
+        check(not marca.exists(),'Inicio conjunto ya pendiente. Revisa la partida antes de continuar.')
         origen.rename(copia/'storage_1-original')
+        try:
+            if self.settings().get('inicio'):
+                marca.touch(exist_ok=False)
+        except Exception:
+            (copia/'storage_1-original').rename(origen)
+            raise
         return copia
 
     def backup(self):
@@ -320,7 +329,7 @@ class Missions {
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None):
         stopped()
         self.validate()
         self.owned()
@@ -332,6 +341,7 @@ class Missions {
         settings=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear,custom=custom or {})
         if ia is not None: settings['ia']=ia
         import jugadores as individual
+        if inicio is not None: settings['inicio']=inicio
         if vision is not None: settings['vision']=vision
         if jugadores: settings['jugadores']=jugadores
         settings=validar(settings)
@@ -366,13 +376,17 @@ class Missions {
         updates.update({self.m/name:val for name,val in data.items()})
         updates[self.ai]=result
         updates[self.d/'ajustes.json']=settings
+        marca=self.profile/nacimientos.MARCA
+        if not inicio and marca.is_file():
+            updates[marca]=None
         previous={p:p.read_bytes() if p.exists() else None for p in updates}
         self.ultima_copia=Path(self.backup())
         stopped()
         done=[]
         try:
             for p,value in updates.items():
-                if isinstance(value,dict): dump(p,value)
+                if value is None: p.unlink()
+                elif isinstance(value,dict): dump(p,value)
                 else: write(p,value)
                 done.append(p)
         except Exception:
