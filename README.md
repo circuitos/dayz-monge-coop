@@ -1,12 +1,22 @@
-# MongeCo-op 1.9
+# MongeCo-op 1.10
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las cuatro pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las treinta y seis pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las cuarenta pruebas locales han pasado. Sigue pendiente la validación real en el anfitrión.
+Las seis pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las cuarenta y dos pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las 48 pruebas locales han pasado con Python 3.12. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
+
+## Inicio y encuentros · versión 1.10
+
+En Desarrollo importa [Inicio interior](MongeCo-op/Ejemplos/Inicio-interior.json) para simular una elección compartida entre cinco localidades. El ejemplo reemplaza todo el borrador. Para conservar los equipos personales en Producción pulsa **Comprobar**, exporta el perfil instalado y cambia solo los controles deseados.
+
+- **Patrullas → Chernarus Activo** conserva los límites de Vivo de 14 grupos y 27 IA. Distribuye 45 orígenes errantes y acorta las esperas. Se puede aplicar sin borrar el mundo. En la malla interior de prueba, 318 de 380 puntos entran en algún anillo errante frente a 48 con Vivo. La [auditoría](MongeCo-op/AUDITORIA.md) detalla las limitaciones y la comparación costera.
+- **Aparición humana** ofrece Vanilla, Cercana, Conjunta y Conjunta en ubicación. En las conjuntas prueba 9 m desde el primer puesto, 300 s y 150 m de radio. Selecciona destinos entre 42 zonas, añade una categoría o usa **Marcar en mapa**. Acepta mapa e inicio. Los rombos señalan centros, el ámbar señala activación posible y el rojo un cruce con un origen o amenaza conocida.
+- **Solo Nueva partida habilita el grupo inicial**. Requiere archivar el mundo y los personajes. El primer nacimiento consume una marca local. Se intenta un puesto por cuenta para hasta cinco personas, con retorno al punto nativo si no hay terreno válido. Tras morir se usa Vanilla. No se teletransportan supervivientes. No se necesita un mundo nuevo para actualizar la aplicación.
+- **Alex Lobo Solitario VSD y DMR** intentan añadir al final una cantimplora llena, con agua limpia, salud completa y sin agentes. El informe de sesión distingue eliminaciones de retiradas. Sigue pendiente validar la compilación, los huecos de inventario, el terreno y la frecuencia real de encuentros con Claudio.
+- [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt) y [protocolo de actualización y pruebas](MongeCo-op/PRIMERO-LUNA.txt). Conserva la carpeta activa y evita instalar otra copia.
 
 ## Chernarus Vivo · versión 1.9
 
@@ -47,7 +57,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.9](entregas/MongeCo-op-1.9-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.10](entregas/MongeCo-op-1.10-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -57,7 +67,7 @@ En Desarrollo pulsa **Por jugador…** y configura hasta cinco plazas. El ejempl
 
 En Producción, con el servidor parado, pulsa **Comprobar** antes de editar. En **Por jugador…** elige la plaza de cada uno, escribe su SteamID64 decimal de 17 cifras y selecciona su equipo. Las plazas son etiquetas fijas, independientes del orden de entrada. Las cuentas se asignan manualmente. Elige **Aceptar asignaciones** y **3 Aplicar**. Revisa las diferencias, acepta la copia y arranca. Las vidas existentes conservan el inventario. No hace falta borrar la partida.
 
-Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
+Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común y desactivar el inicio conjunto se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
 
 ## Informes y partidas nuevas
 
@@ -73,7 +83,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.9 ES](entregas/MongeCo-op-1.9-ES.zip)
+**Paquete actual** · [MongeCo-op 1.10 ES](entregas/MongeCo-op-1.10-ES.zip)
+
+Se ha comprobado el CRC de los 33 archivos y su correspondencia con Git, teniendo en cuenta los finales de línea de Windows. Desde una extracción limpia se superaron 6 pruebas de aislamiento y 42 de regresión. Las 42 se repitieron con la segunda revisión de Central Economy (814d1ab y 7d5a029). No se ejecutó el servidor real. SHA-256 del ZIP `4837b4db9b178073b38b675a33b192e7b54c40359c37b17fe4f116c211c05e1e`.
 
 ### Preparar una entrega
 
@@ -81,7 +93,7 @@ Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP 
 2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
 
 ```powershell
-$version = '1.9.1'
+$version = '1.10.1'
 $zip = "entregas/MongeCo-op-$version-ES.zip"
 if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
 git archive --format=zip --output=$zip HEAD -- MongeCo-op/
