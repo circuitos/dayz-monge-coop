@@ -11,7 +11,40 @@ BASE = Path(__file__).resolve().parent
 BIB = BASE/'Configuraciones'
 LEVELS = {'Exploración':(2,1,1,.20),'Equilibrado':(3,3,2,.32),'Intenso':(4,3,3,.44)}
 ACTIVO='Chernarus Activo'
-NIVELES=[*LEVELS,ia19.VIVO,ACTIVO]
+PERIMETRO='Perímetro de Guerra'
+CONTROL='Perímetro de Guerra · 28'
+GUERRA=(CONTROL,PERIMETRO)
+NWAF=(4550,10300)
+RADIO=2500
+NIVELES=[*LEVELS,ia19.VIVO,ACTIVO,*GUERRA]
+
+
+def perimetro(nivel):
+    # Posiciones X/Z de cfgeventspawns.xml, sin vínculos a edificios del resto del mapa.
+    # Facción, rol, cupos 28/40, tamaño y orígenes independientes.
+    zonas=[
+        ('Civilian','Civil',3,4,1,2,[[2798,9871],[4045,11620],[5867,11512],[3752,8903],[5710,8666]]),
+        ('Raiders','Bandido solitario',4,4,1,1,[[2512,11006],[3275,9367],[6900,9868],[4478,12219],[3689,8255],[5690,11852]]),
+        ('Raiders','Banda organizada',2,3,2,3,[[3323,10626],[5745,9286],[5176,8587],[4810,12710]]),
+        ('West','Militar',1,2,2,3,[[4801,10664],[3952,11095],[4308,8578]]),
+        ('East','Militar',1,1,2,3,[[5258,9790],[2903,11594]]),
+        ('Mercenaries','Mercenario',1,2,2,2,[[4552,11487],[2992,10144],[6298,9012]]),
+        ('Guards','Guardia',1,2,2,2,[[3518,9123],[5848,10116],[2334,10266]]),
+        (SNIPER_ROLE,'Francotirador',2,2,1,1,[[4832,10236],[5339,11768]])]
+    rows=[]
+    for fac,rol,base,alto,lo,hi,puntos in zonas:
+        r=fila(fac,alto if nivel==PERIMETRO else base)
+        fijo=fac==SNIPER_ROLE
+        r.update(ia19.modelo(rol),puntos=puntos,min=lo,max=hi,prob=100,
+                 ruta='ROAMING' if fijo else 'ROAMING_LOCAL',
+                 desde=800 if fijo else 400,hasta=1600 if fijo else 1500,
+                 retirada=1950 if fijo else 1800,espera=120,reaparicion=720 if fijo else 420)
+        if fac=='Mercenaries':
+            r['hasta']=1550
+        if fac=='Guards':
+            r['conducta'].update(puesto='Mantener posición',Speed='STATIC')
+        rows.append(r)
+    return rows
 
 
 def activo():
@@ -34,7 +67,7 @@ FACCIONES = {'Civilian':('Civiles','SurvivorLoadout'), 'Raiders':('Bandidos','Ba
              'Guards':('Guardias','PoliceLoadout'), 'Mercenaries':('Mercenarios','WestLoadout'),
              SNIPER_ROLE:('Francotirador',SNIPER_LOADOUT)}
 KITS = sorted({v[1] for v in FACCIONES.values()})
-RUTAS = {'ROAMING':'Errante','ROAMING_LOCAL':'Local militar'}
+RUTAS = {'ROAMING':'Errante','ROAMING_LOCAL':'Recorrido local'}
 LIMITES = {'grupos':(1,100),'min':(1,20),'max':(1,20),'prob':(1,100),'precisionMin':(0,100),
            'precisionMax':(0,100),'desde':(1,20000),'hasta':(2,30000),'retirada':(3,40000),
            'reaparicion':(1,86400),'espera':(1,86400)}
@@ -61,6 +94,9 @@ def fila(fac,grupos=1,precision=32):
 
 
 def filas(level,ia=None):
+    if level in GUERRA:
+        exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
+        return filas(LIBRE,perimetro(level))
     if level in (ia19.VIVO,ACTIVO):
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
         return filas(LIBRE,activo() if level==ACTIVO else ia19.vivo(fila))
@@ -108,7 +144,8 @@ def resumen(rows):
 def validar(datos):
     d=copy.deepcopy(datos)
     claves={'level','gear','day','night','rain','close','custom'}
-    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(type(d.get('diurno',True)) is bool,'El inicio diurno debe ser booleano.')
     if 'inicio' in d:
         inicio.validar(d['inicio'])
         exigir(d['close'] is False,'El inicio conjunto requiere reapariciones vanilla.')
@@ -136,7 +173,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -154,6 +191,7 @@ def exportar(path,datos):
     if d['level']==ia19.VIVO or 'vision' in d or any('conducta' in r or r['saqueo'] not in ('DEFAULT','ALL') for r in d.get('ia',[])):
         version='MongeCo-op/1.9'
     if 'inicio' in d or d['level']==ACTIVO: version='MongeCo-op/1.10'
+    if 'diurno' in d or d['level'] in GUERRA: version='MongeCo-op/1.11'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
@@ -165,6 +203,7 @@ def diferencias(a,b):
         d=validar(d)
         out=dict(Perfil=d['level'],Día=d['day'],Noche=d['night'],Lluvia=d['rain'],
                  Cercanía=d['close'],Equipo=d['gear'])
+        out['Reloj al arrancar']='09:00' if d.get('diurno',True) else 'Persistente'
         if 'inicio' in d:
             for k,v in d['inicio'].items(): out['Inicio · '+k]=v
         if d['gear']==equipo.CUSTOM:
@@ -218,7 +257,7 @@ def patrullas(obj,level,ia=None,vista=False):
         origen=origen[::2]+origen[1::2]
         for (i,r),n in zip(subset,cupos):
             fac=r['faccion']
-            cat=FACCIONES[fac][0]+('_'+str(i) if level in (LIBRE,ia19.VIVO,ACTIVO) else '')
+            cat=FACCIONES[fac][0]+('_'+str(i) if level in (LIBRE,ia19.VIVO,ACTIVO,*GUERRA) else '')
             caps[cat]=tope(r['grupos'])
             bases=origen[:n]
             if 'puntos' in r:

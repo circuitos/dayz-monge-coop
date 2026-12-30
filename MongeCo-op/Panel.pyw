@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.10.1   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.11   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -111,12 +111,16 @@ def produccion(w):
         ttk.Entry(body,textvariable=var,width=48,show='•' if i==2 else '').grid(row=i,column=1,sticky='ew',padx=8)
         if i<2: ttk.Button(body,text='Elegir…',command=lambda v=var:choose(v)).grid(row=i,column=2,sticky='ew')
     ttk.Label(body,text='Solo al crear').grid(row=2,column=2)
+    diurno=tk.BooleanVar(value=True)
     campos=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear)
     def datos():
-        return barra.incluir(dict({k:v.get() for k,v in campos.items()},custom=custom.copy()))
+        d=barra.incluir(dict({k:v.get() for k,v in campos.items()},custom=custom.copy()))
+        if not diurno.get(): d['diurno']=False
+        return d
     cuentas={}
     def cargar(data):
         data=pf.validar(data)
+        diurno.set(data.get('diurno',True))
         barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
         barra.jugadores=data.get('jugadores',{})
@@ -136,7 +140,7 @@ def produccion(w):
         return 'Rutas y mods comprobados. '+('Aplica el perfil tras cerrar el servidor.' if a.ai.exists() else 'Arranca para generar la plantilla.' if a.cfg.exists() else 'Elige una clave y prepara el servidor.')
     def prepare():
         a=server()
-        result=a.prepare(pw.get(),close.get(),rain.get())
+        result=a.prepare(pw.get(),close.get(),rain.get(),diurno.get())
         dump(paths,[str(a.s),str(a.mods[0].parent)])
         pw.set('')
         return result
@@ -185,7 +189,7 @@ def produccion(w):
     def start():
         finalizar()
         a=server()
-        if a.original.exists() and (cuentas!=a.cuentas() or pf.diferencias(a.settings(),datos())!='Sin diferencias de juego.'):
+        if a.original.exists() and (not a.reloj_coincide(diurno.get()) or cuentas!=a.cuentas() or pf.diferencias(a.settings(),datos())!='Sin diferencias de juego.'):
             if not messagebox.askyesno('Cambios sin aplicar','Arrancar usará la configuración guardada en disco. ¿Continuar sin aplicar lo editado?',parent=w,default='no'):
                 return
         registro=informes.preparar(a)
@@ -208,7 +212,11 @@ def produccion(w):
         d=pf.validar(datos())
         rows=pf.filas(d['level'],d.get('ia'))
         cambios=pf.diferencias(a.settings(),d)
+        if not a.reloj_coincide(diurno.get()):
+            if cambios=='Sin diferencias de juego.': cambios=''
+            cambios+='\nSe actualizará el reloj de arranque del servidor.'
         aviso=pf.resumen(rows)+'\n'+('Carga superior al perfil Intenso. Vigila los FPS.\n' if pf.totales(rows)[2]>26 else '')
+        aviso+=('El reloj volverá a las 09:00 con cada arranque.\n' if diurno.get() else 'El reloj conservará la hora guardada.\n')
         jugadores.validar(d.get('jugadores',{}),cuentas)
         if d.get('vision')!=a.settings().get('vision'):
             aviso+='Se actualizará la visibilidad nocturna global de Expansion.\n'
@@ -248,7 +256,7 @@ def produccion(w):
     herramientas.grid(row=4,columnspan=3,sticky='ew',pady=4)
     barra=opciones.Barra(w,herramientas,level,datos,cargar,info,True,server)
     row(5,'Patrullas')
-    combo=ttk.Combobox(body,textvariable=level,values=pf.NIVELES,state='readonly',width=19)
+    combo=ttk.Combobox(body,textvariable=level,values=pf.NIVELES,state='readonly',width=29)
     combo.grid(row=5,column=1,sticky='w')
     combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
     ttk.Button(body,text='Aparición humana…',command=lambda:run(lambda:barra.apariciones(close))).grid(row=6,column=1,sticky='w')
@@ -264,6 +272,7 @@ def produccion(w):
     for title,var in [('Día ×',day),('Noche adicional ×',night)]:
         ttk.Label(line,text=title).pack(side='left')
         ttk.Entry(line,textvariable=var,width=6).pack(side='left')
+    ttk.Checkbutton(line,text='Arrancar a las 09:00',variable=diurno).pack(side='left')
     preview=tk.StringVar()
     def rate(*args):
         try: preview.set('Noche efectiva × %g'%(float(day.get().replace(',','.'))*float(night.get().replace(',','.'))))
@@ -350,7 +359,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.10.1   /   Desarrollo')
+    root.title('MongeCo-op 1.11   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

@@ -1,3 +1,36 @@
+# MongeCo-op 1.11 · Perímetro de Guerra
+
+## Diseño
+
+El límite global de una sesión puede quedar libre si ningún origen cumple simultáneamente las condiciones de distancia, espera y categoría. Para ensayar la distribución se ofrecen dos variantes con las mismas posiciones, tamaños, equipos y comportamiento. Cambian solo los cupos. La variante de 28 sirve para controlar la carga, sin reproducir el perfil anterior de ningún anfitrión.
+
+| Fila | Grupos en 28 | Grupos en 40 | IA por grupo |
+|---|---:|---:|---:|
+| Civiles | 3 | 4 | 1–2 |
+| Solitarios | 4 | 4 | 1 |
+| Bandas | 2 | 3 | 2–3 |
+| West | 1 | 2 | 2–3 |
+| East | 1 | 1 | 2–3 |
+| Mercenarios | 1 | 2 | 2 |
+| Guardias | 1 | 2 | 2 |
+| Tiradores West | 2 | 2 | 1 |
+
+Los 28 orígenes se seleccionaron de [cfgeventspawns.xml](https://github.com/BohemiaInteractive/DayZ-Central-Economy/blob/7d5a029/dayzOffline.chernarusplus/cfgeventspawns.xml) y se contrastaron con 814d1ab. Centro de referencia X 4550, Z 10300. Radio de 2500 m, separación superior a 300 m. No se modifican los eventos originales ni se reutilizan las clases de edificios militares del resto del mapa. Los lugares podrían coincidir con botín, vehículos o eventos. Requieren comprobación sobre el terreno.
+
+La configuración de [Expansion 1.9.88](https://github.com/salutesh/DayZ-Expansion-Scripts/tree/bd99afc/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes) utiliza ROAMING_LOCAL para favorecer recorridos próximos y HALT para guardias y tiradores. No hay barrera física. Chance 1 evita perder zonas en la inicialización, Persist 0 y CanBeTriggeredByAI 0. Activación 400–1500 m (1550 m para mercenarios), retirada a 1800 m y reaparición a los 420 s. Tiradores a 800–1600 m, retirada a 1950 m y reaparición a los 720 s. Espera de retirada de 120 s. El movimiento, las bajas y las condiciones del disparador pueden reducir mucho la población efectiva. Fuera del perímetro aún se pueden activar puestos por distancia.
+
+En una cuadrícula horizontal de 100 m centrada en NWAF, los 1961 puntos dentro del círculo tienen al menos un origen en rango. Se cuentan 11, 9, 7, 6 y 11 en los centros de NWAF, Grishino, Lopatino, Novaya y Cruce de Kabanino. La prueba ignora relieve, visibilidad, jugadores demasiado próximos, bajas, tiempos y cupos. No garantiza encuentros ni seguridad.
+
+## Reloj e informes
+
+La [configuración de Bohemia](https://community.bistudio.com/wiki/DayZ%3AServer_Configuration) permite establecer serverTime y desactivar serverTimePersistent. Se fija 2011/09/20/09/00 dentro del intervalo de la misión oficial. Al desmarcar se recuperan SystemTime y persistencia 1. Los perfiles anteriores adoptan el inicio diurno al aplicarlos con 1.11. Se validan ambas claves antes de escribir. Las partidas y los multiplicadores se mantienen. El reinicio con hora fija también reinicia la fecha de juego, sin recuperar el reloj que había antes de activar la opción.
+
+El informe separa retiradas con efectivos, retiradas con cero, retiradas sin cantidad y grupos eliminados. Usa una sola fuente de eventos para evitar duplicados. Para cierres observados de menos de 24 horas, agrupa marcas HH:MM:SS locales en tramos desde el arranque y muestra el tiempo desde la última aparición fechada. Admite el cruce de medianoche. Cambios del reloj, husos distintos o registros incompletos pueden afectar al cálculo. Actividad IA indica la hora disponible de cada contador. Sin eventos registrados no implica que no quede IA.
+
+## Verificación
+
+47 pruebas de regresión y 7 de aislamiento con Python 3.12. Incluyen geometría, dos presupuestos de IA, selección de patrullas, generación de misión en instalación ficticia, conservación de plazas y mundo, reloj reversible, mapa, recuento de eventos y medianoche. Pendiente en el anfitrión comprobar el reloj efectivo, navegación, cobertura de los puestos, actividad sostenida y coste del servidor y del cliente. Sigue J de PRIMERO-LUNA.txt.
+
 # MongeCo-op 1.10.1 · Duo-NWAF
 
 Se añade un perfil de formato 1.10 independiente del Duo clásico. Combina Chernarus Activo, los dos conjuntos originales y un sorteo conjunto entre cinco aproximaciones al aeródromo y localidades próximas. No cambia la lógica de la misión. La prueba de integración verifica el perfil exportado, la simulación, la aplicación en instalación ficticia con cuentas de prueba, el sorteo único y los equipos en init.c. Siguen pendientes las pruebas de terreno, inventario y servidor de la 1.10.

@@ -412,6 +412,99 @@ class Pruebas(unittest.TestCase):
         self.assertFalse(any(pt in q['Waypoints'] for pt in p['Waypoints']))
         self.assertIn('Sniper Patrol',simulador.simular(a.settings())['Resumen'])
 
+    def test_sector(self):
+        import perfiles as pf,mapa,math,xml.etree.ElementTree as ET
+        obj,edif,_=mapa.fuentes()
+        eventos={(round(float(p.get('x'))),round(float(p.get('z'))))
+                 for p in ET.parse(CE/'cfgeventspawns.xml').iter('pos') if p.get('x') and p.get('z')}
+        for nivel,grupos,ia in [(pf.CONTROL,15,28),(pf.PERIMETRO,20,40)]:
+            rows=pf.filas(nivel)
+            self.assertEqual(pf.totales(rows),(6,grupos,ia))
+            salida=pf.patrullas(obj,nivel)
+            self.assertEqual(salida,pf.patrullas(obj,pf.LIBRE,rows))
+            self.assertEqual(salida['LoadBalancingCategories']['Global'][0]['MaxPatrols'],grupos)
+            puntos=set()
+            for p in salida['Patrols']:
+                self.assertIn(p['Behaviour'],('ROAMING_LOCAL','HALT'))
+                self.assertFalse(p['ObjectClassName'])
+                self.assertEqual((p['Persist'],p['CanBeTriggeredByAI'],p['MaxSpreadRadius']),(0,0,0))
+                for x,y,z in p['Waypoints']:
+                    self.assertIn((x,z),eventos)
+                    self.assertLessEqual(math.dist(pf.NWAF,(x,z)),pf.RADIO)
+                    self.assertTrue(all(math.dist((x,z),q)>=300 for q in puntos))
+                    puntos.add((x,z))
+            self.assertEqual(len(puntos),28)
+            pts=mapa.candidatos(rows,obj,edif)
+            self.assertEqual(mapa.en_rango((13000,4000),rows,pts),0)
+            malla=[(x,z) for x in range(2050,7051,100) for z in range(7800,12801,100)
+                   if math.dist((x,z),pf.NWAF)<=pf.RADIO]
+            self.assertEqual(len(malla),1961)
+            self.assertGreater(min(mapa.en_rango(q,rows,pts) for q in malla),0)
+            for pt in pf.inicio.centros(pf.importar(pf.BASE/'Ejemplos/Duo-Perimetro.json')['inicio']):
+                self.assertGreaterEqual(mapa.en_rango(pt,rows,pts),6)
+                self.assertEqual(mapa.riesgo(pt,150,rows,pts),1)
+
+    def test_duo_perimetro(self):
+        import perfiles as pf,jugadores as j
+        a=self.a
+        d=pf.importar(pf.BASE/'Ejemplos/Duo-Perimetro.json')
+        anterior=pf.importar(pf.BASE/'Ejemplos/Duo-NWAF.json')
+        self.assertEqual(d,dict(anterior,level=pf.PERIMETRO))
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        folder=a.profile/'ExpansionMod/Loadouts'
+        for kit in ['East','Police']: m.dump(folder/(kit+'Loadout.json'),dict(simulado=True))
+        m.dump(folder/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
+        ids={k:str(76561197960265729+i) for i,k in enumerate(j.PLAZAS[:2])}
+        a.apply(**d,cuentas=ids)
+        self.assertEqual(len(m.read(a.ai)['Patrols']),28)
+        self.assertTrue(a.reloj_coincide(True))
+        self.assertEqual(a.settings(),d)
+        self.assertFalse((a.profile/pf.inicio.MARCA).exists())
+        a.apply(**dict(d,level=pf.CONTROL))
+        self.assertEqual(a.cuentas(),ids)
+        self.assertEqual(m.read(a.ai)['LoadBalancingCategories']['Global'][0]['MaxPatrols'],15)
+
+    def test_reloj_diurno(self):
+        import perfiles as pf
+        a=self.a
+        self.assertTrue(a.reloj_coincide(True))
+        p=a.m/'storage_1'/'players.db'
+        p.parent.mkdir()
+        p.write_bytes(b'prueba')
+        a.apply('Equilibrado',True,True,diurno=False)
+        self.assertTrue(a.reloj_coincide(False))
+        ruta=a.s/'persistente.json'
+        pf.exportar(ruta,a.settings())
+        self.assertFalse(pf.importar(ruta)['diurno'])
+        self.assertIn('Persistente',pf.diferencias(a.settings(),dict(a.settings(),diurno=True)))
+        a.apply('Equilibrado',True,True)
+        self.assertTrue(a.reloj_coincide(True))
+        self.assertEqual(p.read_bytes(),b'prueba')
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,diurno=1)
+        m.write(a.cfg,a.cfg.read_text()+'serverTimePersistent = 0;')
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True)
+
+    def test_tramos(self):
+        import informes,seguimiento
+        a=self.a
+        d=informes.preparar(a)
+        inicio=informes.datetime(2020,1,1,23,55).timestamp()
+        d['inicio']=inicio
+        (a.profile/'script.log').write_text(
+            '23:56:00 [AI Patrol 001] Spawning 2 secreto\n'
+            '00:01:00 [AI Patrol 001] Despawning 2 secreto\n'
+            '00:06:00 [AI Patrol 002] bots were wiped out\n'
+            '00:06:02 [AI Patrol 002] Despawning 0 secreto\n'
+            '00:06:03 [AI Patrol 002] Global patrol count: 0\n')
+        with patch('informes.time.time',return_value=inicio+1500):
+            t=informes.resumen(a,d,0)
+        for frag in ['Min 000 · 1 / 1 / 0','Min 010 · 0 / 1 / 1','Min 020 · sin eventos',
+                     '24 min 00 s','Retiradas con IA · 1','Limpiezas con cero · 1']:
+            self.assertIn(frag,t)
+        self.assertNotIn('secreto',t)
+        self.assertIn('00:06:03',seguimiento.informe(a.profile)[1])
+
     def test_duo_nwaf(self):
         import jugadores as j,perfiles as pf,simulador as sim,inicio
         a=self.a

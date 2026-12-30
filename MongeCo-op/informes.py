@@ -61,6 +61,12 @@ def resumen(a,d,codigo):
     leido=False
     picos={}
     eventos={'Spawning ':0,'Despawning ':0,'bots were wiped out':0}
+    retiradas={'con IA':0,'con cero':0,'sin cantidad':0}
+    tramos={}
+    inicio_local=datetime.fromtimestamp(d['inicio'])
+    segundos=inicio_local.hour*3600+inicio_local.minute*60+inicio_local.second
+    duracion=int(time.time()-d['inicio'])
+    ultima=None
     fuente=None
     errores=0
     for p,k in registros(a):
@@ -97,8 +103,20 @@ def resumen(a,d,codigo):
                         if fuente is None:
                             fuente=tipo
                         if tipo==fuente:
-                            for key in eventos:
-                                eventos[key]+=int(key in line)
+                            key=next(k for k in eventos if k in line)
+                            eventos[key]+=1
+                            if key=='Despawning ':
+                                n=re.search(r'Despawning (\d+)\s',line)
+                                clase='sin cantidad' if not n else 'con cero' if int(n[1])==0 else 'con IA'
+                                retiradas[clase]+=1
+                            hora=seguimiento.hora(line)
+                            if hora and codigo is not None and 0<=duracion<86400:
+                                h,mn,s=map(int,hora.split(':'))
+                                delta=(h*3600+mn*60+s-segundos)%86400
+                                if delta<=duracion:
+                                    bloque=tramos.setdefault(delta//600,dict.fromkeys(eventos,0))
+                                    bloque[key]+=1
+                                    if key=='Spawning ': ultima=max(delta,ultima or 0)
         except OSError:
             errores+=1
     inicio=datetime.fromtimestamp(d['inicio']).strftime('%d/%m/%Y · %H:%M:%S')
@@ -135,7 +153,18 @@ def resumen(a,d,codigo):
     if fuente:
         altas,bajas,eliminadas=eventos.values()
         r.append(f'Eventos de aparición y retirada · {altas} y {bajas} ({fuente})')
+        r.append('Retiradas con IA · %d   Limpiezas con cero · %d   Sin cantidad · %d'%tuple(retiradas.values()))
         r.append(f'Patrullas eliminadas según el registro · {eliminadas}. Se desconoce la causa.')
+        if tramos:
+            r.extend(['','TRAMOS DE 10 MIN · apariciones / retiradas / grupos eliminados'])
+            for i in range(duracion//600+1):
+                valores=' / '.join(map(str,tramos[i].values())) if i in tramos else 'sin eventos con hora'
+                r.append(f'Min {i*10:03d} · {valores}')
+            if ultima is not None and codigo is not None:
+                minutos,seg=divmod(duracion-ultima,60)
+                r.append(f'Desde la última aparición registrada con hora · {minutos} min {seg:02d} s')
+            sin_hora=sum(eventos.values())-sum(sum(t.values()) for t in tramos.values())
+            if sin_hora: r.append(f'Eventos sin hora válida en la sesión · {sin_hora}')
     if 'IA vivas' not in picos:
         r.append('Sin recuento global. Revisa AIPatrol y AIObjectPatrol en LogsSettings.json.')
     r+=['Los máximos pueden corresponder a momentos distintos. Evita sumarlos.',

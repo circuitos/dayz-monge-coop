@@ -91,8 +91,14 @@ def riesgo(pt,radio,rows,pts):
     return nivel
 
 
+def en_rango(pt,rows,pts):
+    return sum(r['desde']<=math.dist(pt,p)<=r['hasta']
+               for r,origenes in zip(rows,pts) for p in origenes)
+
+
 class Mapa:
     def __init__(self,parent,rows,aceptar,server=None,config=None,marcar=None):
+        self.guerra=any(rows==pf.filas(n) for n in pf.GUERRA)
         self.marcar=marcar
         self.nuevos=[]
         self.humanos=inicio.centros(config) if config and config['modo']==inicio.MODOS[3] else []
@@ -115,7 +121,7 @@ class Mapa:
         t.protocol('WM_DELETE_WINDOW',self.cancelar)
         self.indice=0
         self.seleccion=0
-        self.zoom=0
+        self.zoom=2 if self.guerra else 0
         self.mover=None
         self.historial=[]
         self.todas=tk.BooleanVar(value=True)
@@ -205,6 +211,8 @@ class Mapa:
         self.cargar_capa()
         t.update_idletasks()
         self.refrescar()
+        if self.guerra:
+            self.enfocar(pf.NWAF,cv.winfo_width()/2,cv.winfo_height()/2)
         t.grab_set()
 
     def cargar_capa(self):
@@ -249,7 +257,8 @@ class Mapa:
 
     def posicion(self,e):
         x,z=self.coord(e)
-        self.info.set(f'X {x}   Z {z} m    ·    Norte arriba    ·    {2**self.zoom}×    ·    Orígenes, no IA en vivo')
+        n=en_rango((x,z),self.rows,self.pts)
+        self.info.set(f'X {x}   Z {z} m   ·   {2**self.zoom}×   ·   {n} orígenes en rango antes de cupos y esperas')
 
     def enfocar(self,pt,x,y):
         u,v=self.xy(pt)
@@ -321,6 +330,11 @@ class Mapa:
         c.create_image(a,b,image=self.im,anchor='nw')
         if self.capa.get()=='Senderismo':
             c.create_text(a+self.size/2,b+self.im.height()+13,text='Franja sur sin cobertura · cambia a Vista aérea',fill='white')
+        if self.guerra:
+            x,y=self.xy(pf.NWAF)
+            radio=pf.RADIO*self.size/LADO
+            c.create_oval(x-radio,y-radio,x+radio,y+radio,outline='#fff',width=3,dash=(9,5),tags='sector')
+            c.create_text(x,y-radio+13,text='NWAF · radio de orígenes 2,5 km',fill='white',font=('Segoe UI',10,'bold'))
         if self.labels.get():
             for nom,x,z in LUGARES:
                 u,v=self.xy([x,z])

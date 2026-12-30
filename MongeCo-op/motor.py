@@ -63,7 +63,10 @@ def ajustar_mundo(data,close,rain):
         data[wx]=xml(root)
     return data
 
-def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=False):
+MANANA='2011/09/20/09/00'
+
+
+def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=False,diurno=True):
     player=obj['PlayerData']
     file='MongeEquipo.json'
     check(not player.get('spawnGearPresetFiles') or player['spawnGearPresetFiles']==[file],
@@ -74,6 +77,12 @@ def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=Fal
         check(.1<=v<=64,'Cada multiplicador debe estar entre 0,1 y 64.')
         pattern=r'(?mi)^[ \t]*'+name+r'\s*=\s*[^;\n]+;'
         cfg,n=re.subn(pattern,name+' = '+str(v)+';',cfg)
+        check(n==1,'Revisa el ajuste único de '+name)
+    check(type(diurno) is bool,'Revisa el reloj inicial.')
+    hora=MANANA if diurno else 'SystemTime'
+    for name,value in [('serverTime','"'+hora+'"'),('serverTimePersistent',str(int(not diurno)))]:
+        patron=r'(?mi)^[ \t]*'+name+r'[ \t]*=[ \t]*[^;\r\n]+;'
+        cfg,n=re.subn(patron,name+' = '+value+';',cfg)
         check(n==1,'Revisa el ajuste único de '+name)
     active=gear!=equipo.VANILLA
     flag='enableCfgGameplayFile'
@@ -173,7 +182,7 @@ class Server:
         return keys
     def owned(self):
         check((self.d/'MongeCo-op.id').is_file() and self.m.is_dir() and self.cfg.is_file(),'Primero prepara la misión MongeCo-op.')
-    def prepare(self,pw,close,rain):
+    def prepare(self,pw,close,rain,diurno=True):
         stopped()
         keys=self.validate()
         check(not self.m.exists() and not self.d.exists(),'MongeCo-op ya existe. Para modificarlo usa Aplicar.')
@@ -198,10 +207,10 @@ forceSameBuild = 1;
 steamQueryPort = 27016;
 instanceId = 1;
 storageAutoFix = 1;
-serverTime = "SystemTime";
+serverTime = "%s";
 serverTimeAcceleration = 4;
 serverNightTimeAcceleration = 2;
-serverTimePersistent = 1;
+serverTimePersistent = %d;
 logAverageFps = 30;
 logMemory = 30;
 class Missions {
@@ -209,8 +218,10 @@ class Missions {
         template = "MongeCo-op.chernarusplus";
     };
 };
-'''%(pw,secrets.token_hex(12)))
-            dump(d/'ajustes.json',['Equilibrado',close,rain])
+'''%(pw,secrets.token_hex(12),MANANA if diurno else "SystemTime",int(not diurno)))
+            ajustes=dict(level='Equilibrado',close=close,rain=rain,day=4,night=2,gear=equipo.VANILLA,custom={})
+            if not diurno: ajustes['diurno']=False
+            dump(d/'ajustes.json',ajustes)
             write(d/'MongeCo-op.id','1')
             stopped()
             (self.s/'keys').mkdir(exist_ok=True)
@@ -276,6 +287,12 @@ class Missions {
         for p in (self.m,self.d): shutil.copytree(p,dest/p.name)
         write(dest/'completa','1')
         return str(dest)
+    def reloj_coincide(self,diurno):
+        cfg=self.cfg.read_text('utf-8-sig')
+        hora=MANANA if diurno else 'SystemTime'
+        return (re.findall(r'(?mi)^\s*serverTime\s*=\s*"([^"]+)"\s*;',cfg)==[hora]
+                and re.findall(r'(?mi)^\s*serverTimePersistent\s*=\s*([01])\s*;',cfg)==[str(int(not diurno))])
+
     def settings(self):
         path=self.d/'ajustes.json'
         data=read(path) if path.exists() else ['Equilibrado',True,True]
@@ -317,19 +334,19 @@ class Missions {
             shutil.rmtree(old,ignore_errors=True)
         return 'Restaurada. Estado anterior guardado en '+str(safe)
 
-    def gameplay(self,day,night,gear,custom):
+    def gameplay(self,day,night,gear,custom,diurno=True):
         cfg=self.cfg.read_text(encoding='utf-8-sig')
         game=self.m/'cfggameplay.json'
         obj=read(game)
         files=ajustar_partida(cfg,obj,day,night,gear,custom,
-                              (self.m/'MongeEquipo.json').exists(),self.original.exists())
+                              (self.m/'MongeEquipo.json').exists(),self.original.exists(),diurno)
         return {self.cfg if k=='serverDZ.cfg' else self.m/k:v for k,v in files.items()}
 
     def cuentas(self):
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True):
         stopped()
         self.validate()
         self.owned()
@@ -341,6 +358,7 @@ class Missions {
         settings=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear,custom=custom or {})
         if ia is not None: settings['ia']=ia
         import jugadores as individual
+        if diurno is not True: settings['diurno']=diurno
         if inicio is not None: settings['inicio']=inicio
         if vision is not None: settings['vision']=vision
         if jugadores: settings['jugadores']=jugadores
@@ -364,7 +382,7 @@ class Missions {
             else:
                 check(path.exists(),'Falta el equipamiento '+kit)
                 check(read(path),'Equipamiento vacío '+kit)
-        updates=self.gameplay(day,night,equipo.VANILLA if jugadores else gear,custom or {})
+        updates=self.gameplay(day,night,equipo.VANILLA if jugadores else gear,custom or {},diurno)
         if sniper_data is not None and not sniper_path.exists():
             updates[sniper_path]=sniper_data
         import conducta

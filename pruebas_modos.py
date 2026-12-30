@@ -88,6 +88,23 @@ class Modos(unittest.TestCase):
             with self.assertRaises(ValueError): pf.validar(dict(d,inicio=dict(d['inicio'],**cambio)))
         with self.assertRaises(ValueError): pf.validar(dict(d,close=True))
 
+    def test_perimetro(self):
+        import perfiles as pf,mapa
+        d=pf.importar(pf.BASE/'Ejemplos/Duo-Perimetro.json')
+        vista=sim.simular(d)
+        self.assertIn('09:00',vista['Resumen'])
+        self.assertIn('serverTimePersistent = 0;',vista['serverDZ.cfg'])
+        self.assertIn('/09/00"',vista['serverDZ.cfg'])
+        self.assertIn('serverTimePersistent = 1;',sim.simular(dict(d,diurno=False))['serverDZ.cfg'])
+        rt=tk.Tk()
+        rt.withdraw()
+        self.addCleanup(rt.destroy)
+        v=mapa.Mapa(rt,pf.filas(d['level']),None,None,d['inicio'])
+        v.top.update()
+        self.assertEqual(len(v.cv.find_withtag('sector')),1)
+        self.assertEqual(len(v.cv.find_withtag('inicio')),5)
+        v.guardar()
+
     def test_mapa_humano(self):
         import inicio,mapa,opciones
         from types import SimpleNamespace

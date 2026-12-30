@@ -26,7 +26,7 @@ SPAWN = b"""<playerspawnpoints><fresh>
 <group name="EjemploB"><pos x="500" z="300"/><pos x="600" z="300"/></group>
 </generator_posbubbles></fresh></playerspawnpoints>"""
 CLIMA = b'<weather enable="0"><rain><thresholds min="0.6"/><limits max="1.0"/></rain></weather>'
-RELOJ = 'serverTimeAcceleration = 4;\nserverNightTimeAcceleration = 2;\nserverTimePersistent = 1;\n'
+RELOJ = 'serverTime = "SystemTime";\nserverTimeAcceleration = 4;\nserverNightTimeAcceleration = 2;\nserverTimePersistent = 1;\n'
 
 
 def catalogo():
@@ -58,7 +58,7 @@ def simular(datos):
     except ValueError:
         raise ValueError('Usa números entre 0,1 y 64 en los dos multiplicadores.')
     archivos = ajustar_partida(RELOJ, dict(version=123, PlayerData={}), d, n,
-                               equipo.VANILLA if datos.get('jugadores') else datos['gear'], datos['custom'])
+                               equipo.VANILLA if datos.get('jugadores') else datos['gear'], datos['custom'],diurno=datos.get('diurno',True))
     mundo = ajustar_mundo({'cfgplayerspawnpoints.xml':SPAWN, 'cfgweather.xml':CLIMA},
                           datos['close'], datos['rain'])
     muestra=plantilla()
@@ -92,6 +92,7 @@ def simular(datos):
         clima = 'umbral ' + wx.find('rain/thresholds').get('min') + ' · máximo ' + wx.find('rain/limits').get('max')
     resumen = [
         datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'))), '', *filas, '',
+        'Arranque · '+('09:00 en cada arranque' if datos.get('diurno',True) else 'Hora persistente'),
         f"Día ×{d:g}  ·  Noche ×{d*n:g}",
         f"En 10 min reales avanzan {d*10:g} min de día o {d*n*10:g} min de noche.",
         f"Lluvia · {clima}",
@@ -112,6 +113,18 @@ def simular(datos):
             f'Malla interior · {cubiertos(rejilla)}/{len(rejilla)}    Costa · {cubiertos(costa)}/{len(costa)}',
             'Solo geometría de civiles y bandidos. Puede haber cupos ocupados, bajas o descartes por probabilidad.',
             'Sin cobertura estimada · '+(', '.join(k for k,v in alcance.items() if not v) or 'ninguno'),''])
+    if datos['level'] in pf.GUERRA:
+        import mapa
+        rows=pf.filas(datos['level'])
+        pts=[r['puntos'] for r in rows]
+        resumen.extend(['NWAF · orígenes en 2,5 km. La IA puede salir en combate o al desplazarse.',
+                        'Fuera del sector habrá poca actividad. Usa el ejemplo Duo-Perimetro para empezar cerca.'])
+        config=datos.get('inicio',{})
+        destinos=pf.inicio.centros(config) if config.get('modo')==pf.inicio.MODOS[3] else []
+        for punto in [pf.NWAF]+destinos:
+            n=mapa.en_rango(punto,rows,pts)
+            aviso=' · posible amenaza' if mapa.riesgo(punto,config.get('radio',0),rows,pts)==2 else ''
+            resumen.append(f'X {punto[0]} Z {punto[1]} · {n} orígenes en rango antes de cupos y esperas'+aviso)
     if 'inicio' in datos:
         d0=datos['inicio']
         resumen.extend([f"{d0['modo']} · solo en mundo nuevo · {d0['ventana']} s · {d0['distancia']} m al primero · radio {d0['radio']} m",
@@ -208,8 +221,12 @@ def panel(root, editor, cambiar):
         ver()
         estado.set('Cambios pendientes de simular')
 
+    diurno=tk.BooleanVar(value=True)
+    diurno.trace_add('write',pendiente)
     def datos():
-        return barra.incluir(dict({k:v.get() for k,v in variables.items()},custom=custom.copy()))
+        d=barra.incluir(dict({k:v.get() for k,v in variables.items()},custom=custom.copy()))
+        if not diurno.get(): d['diurno']=False
+        return d
 
     def ejecutar(fn):
         try:
@@ -227,6 +244,7 @@ def panel(root, editor, cambiar):
         estado.set('Simulación completada · Elige un archivo en el desplegable para inspeccionarlo.')
 
     def cargar(data):
+        diurno.set(data.get('diurno',True))
         barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
         barra.jugadores=data.get("jugadores",{})
@@ -273,6 +291,7 @@ def panel(root, editor, cambiar):
         fila.pack(fill='x',pady=2)
         ttk.Label(fila,text=titulo).pack(side='left')
         ttk.Entry(fila,textvariable=variables[k],width=7).pack(side='right')
+    ttk.Checkbutton(izq,text='Arrancar a las 09:00',variable=diurno).pack(anchor='w')
     boton('Simular',probar)
     boton('Guardar ensayo',guardar_actual)
     lista=ttk.Combobox(izq,values=copias(),state='readonly',width=29)

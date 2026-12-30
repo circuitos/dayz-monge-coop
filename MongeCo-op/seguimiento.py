@@ -5,7 +5,13 @@ from tkinter import ttk
 from datetime import datetime
 
 
-def extraer(texto):
+def hora(linea):
+    # Expansion usa hora local. Se omiten las líneas sin una marca reconocible.
+    m=re.search(r'(?<!\d)([01]\d|2[0-3]):([0-5]\d):([0-5]\d)',linea[:55])
+    return m.group() if m else None
+
+
+def extraer(texto,horas=None):
     globales={}
     categorias={}
     eventos=[]
@@ -13,12 +19,15 @@ def extraer(texto):
         m=re.search(r'Global Expansion AI count:\s*(\d+) alive,\s*(\d+) deceased',linea)
         if m:
             globales['IA vivas'],globales['Fallecidas']=m.groups()
+            if horas is not None: horas['IA vivas']=horas['Fallecidas']=hora(linea)
         m=re.search(r'Global patrol count:\s*(\d+)',linea)
         if m:
             globales['Patrullas']=m[1]
+            if horas is not None: horas['Patrullas']=hora(linea)
         m=re.search(r'(Sniper Patrol|[\w-]+) category patrol count:\s*(\d+)',linea)
         if m:
             categorias[m[1]]=m[2]
+            if horas is not None: horas[m[1]]=hora(linea)
         if '[AI ' in linea and any(s in linea for s in ('Spawning ','Despawning ','bots were wiped out')):
             eventos.append(linea[:240])
     return globales,categorias,eventos[-8:]
@@ -35,14 +44,17 @@ def informe(profile,inicio=0):
         with f.open('rb') as stream:
             stream.seek(max(0,stat.st_size-1024*1024))
             datos=stream.read().decode('utf8','replace')
-        g,c,e=extraer(datos)
+        horas={}
+        g,c,e=extraer(datos,horas)
         if not (g or c or e):
             continue
         breve=' · '.join(k+' '+v for k,v in g.items()) or 'Sin contador global'
         detalle=[f.name+' · archivo actualizado '+datetime.fromtimestamp(stat.st_mtime).strftime('%d/%m %H:%M:%S'),
                  'Últimas muestras disponibles. Cada contador puede tener una hora distinta.',breve,
                  '', 'Último recuento de patrullas por categoría']
-        detalle.extend(f'{k} · {v}' for k,v in c.items())
+        detalle.extend(f"{k} · {v} · {horas.get(k) or 'sin hora'}" for k,v in c.items())
+        detalle.extend(['','Hora de los últimos contadores globales'])
+        detalle.extend(f"{k} · {horas.get(k) or 'sin hora'}" for k in g)
         detalle.extend(['','Últimos eventos de aparición, retirada o bajas',*e])
         return breve,'\n'.join(detalle)
     return 'Sin muestras de IA','Sin muestras en el último MiB de los registros. Revisa AIPatrol y AIObjectPatrol en ExpansionMod/Settings/LogsSettings.json. Ausencia de datos no equivale a cero IA.'
