@@ -139,9 +139,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.12 ES](entregas/MongeCo-op-1.12-ES.zip)
+**Paquete actual** · [MongeCo-op 1.13 ES](entregas/MongeCo-op-1.13-ES.zip)
 
-Se ha comprobado el CRC de los 37 archivos y su correspondencia con Git, teniendo en cuenta los finales de línea de Windows. Desde una extracción limpia se superaron 4 pruebas de aislamiento y 43 de regresión sin interfaz con Python 3.12. Las 43 se repitieron con la segunda revisión de Central Economy (814d1ab y 7d5a029). No se ejecutó el servidor real. SHA-256 del ZIP `d538d6a60e4aa9935a49e4535513efde60db2f946b6638df04eabf0ef8e86c67`.
+Se ha comprobado el CRC de los 43 archivos y su igualdad byte a byte con Git. Desde una extracción limpia se superaron 55 pruebas de regresión y 7 de aislamiento con Python 3.12 en Linux, incluidas las 12 gráficas en una pantalla virtual. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `91bea4c29912a71da0de633c63ace4b9080a0e4e3d75047635f0b5ed1c2fb4b6`.
 
 ### Preparar una entrega
 
