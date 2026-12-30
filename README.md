@@ -1,12 +1,29 @@
-# MongeCo-op 1.10.1
+# MongeCo-op 1.11
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las seis pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las cuarenta y tres pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las 49 pruebas locales han pasado con Python 3.12. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
+Las siete pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las cuarenta y siete pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Las 54 pruebas locales han pasado con Python 3.12. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
+
+## Perímetro de Guerra · 1.11
+
+[Perfil Duo-Perimetro.json](MongeCo-op/Ejemplos/Duo-Perimetro.json) · [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt) · [Protocolo de instalación y pruebas, apartado J](MongeCo-op/PRIMERO-LUNA.txt)
+
+| Patrullas | Tope de grupos | Tope de IA |
+|---|---:|---:|
+| Perímetro de Guerra · 28 | 15 | 28 |
+| Perímetro de Guerra | 20 | 40 |
+
+Ambos perfiles sitúan 28 orígenes en un radio de 2,5 km del NWAF. Hay civiles, bandidos, militares West y East, guardias, mercenarios y tiradores West. El mapa abre centrado en el sector y muestra cuántos orígenes quedan en rango al pasar el cursor. Las patrullas pueden salir al desplazarse o combatir. Lejos del sector habrá poca actividad.
+
+Para probarlo con la partida actual, pulsa **Comprobar**, exporta lo instalado y cambia solo **Patrullas**. Empieza por 28 y compara con 40 en la misma ruta. Verifica los equipos, la casilla del reloj y la copia antes de aplicar. El informe separa retiradas con efectivos, limpiezas con cero y grupos eliminados. Consulta los tramos de diez minutos y la hora del último contador.
+
+**Arrancar a las 09:00** viene marcado por defecto, también en perfiles antiguos. Aplicar configura cada arranque para el 20 de septiembre a las 09:00. El ciclo día/noche sigue avanzando. Desmarca la casilla y aplica para volver al reloj persistente. Actualizar solo el panel conserva la configuración instalada.
+
+El ejemplo Dúo incluye la variante de 40 y conserva los dos equipos y cinco destinos de Duo-NWAF. Importarlo reemplaza el borrador completo. El sorteo conjunto solo se activa al empezar un mundo nuevo. No hace falta retirar la partida para probar patrullas ni reloj.
 
 ## Dúo en el noroeste · 1.10.1
 
@@ -65,7 +82,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.10.1](entregas/MongeCo-op-1.10.1-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.11](entregas/MongeCo-op-1.11-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -91,9 +108,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.10.1 ES](entregas/MongeCo-op-1.10.1-ES.zip)
+**Paquete actual** · [MongeCo-op 1.11 ES](entregas/MongeCo-op-1.11-ES.zip)
 
-Se ha comprobado el CRC de los 34 archivos y su correspondencia con Git, teniendo en cuenta los finales de línea de Windows. Desde una extracción limpia se superaron 6 pruebas de aislamiento y 43 de regresión. Las 43 se repitieron con la segunda revisión de Central Economy (814d1ab y 7d5a029). No se ejecutó el servidor real. SHA-256 del ZIP `2844250819047229cd891aa9e9d5d9ab48923d658346ad240960bfc2e4d3d6c7`.
+Se ha comprobado el CRC de los 35 archivos y su correspondencia con Git, teniendo en cuenta los finales de línea de Windows. Desde una extracción limpia se superaron 7 pruebas de aislamiento y 47 de regresión. Las 47 se repitieron con la segunda revisión de Central Economy (814d1ab y 7d5a029). No se ejecutó el servidor real. SHA-256 del ZIP `c0439e457431e3edbc66a817b08b909856bfd40fb2061fc216d1ca458ee2f0b8`.
 
 ### Preparar una entrega
 
@@ -101,7 +118,7 @@ Se ha comprobado el CRC de los 34 archivos y su correspondencia con Git, teniend
 2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
 
 ```powershell
-$version = '1.10.2'
+$version = '1.11.1'
 $zip = "entregas/MongeCo-op-$version-ES.zip"
 if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
 git archive --format=zip --output=$zip HEAD -- MongeCo-op/
