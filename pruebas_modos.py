@@ -31,7 +31,7 @@ class Modos(unittest.TestCase):
         self.addCleanup(stack.close)
         self.base=Path(stack.enter_context(tempfile.TemporaryDirectory(dir=ROOT)))
         stack.enter_context(patch.object(sim,'CARPETA',self.base/'Desarrollo'))
-        self.bloqueados=[stack.enter_context(patch(dest,side_effect=AssertionError(dest)))
+        self.bloqueados=[stack.enter_context(patch(dest,side_effect=AssertionError(dest),create=dest=='os.startfile'))
                          for dest in ('motor.detect','motor.Server.start','motor.Server.prepare',
                                       'motor.Server.apply','subprocess.Popen','socket.socket',
                                       'os.startfile','webbrowser.open')]
@@ -67,7 +67,8 @@ class Modos(unittest.TestCase):
         config=dict(sim.INICIO,custom={'Body':'TShirt_Green'},gear=equipo.CUSTOM,rain=False,close=False)
         nombre=sim.guardar(config)
         self.assertEqual(sim.recuperar(nombre),config)
-        self.assertIn('120 s',sim.simular(config)['Resumen'])
+        self.assertIn('sin atracción',sim.simular(config)['Resumen'])
+        self.assertIn('120 s',sim.simular(dict(config,iman=True))['Resumen'])
         self.assertIn('desactivado',sim.simular(config)['Resumen'])
         for value in ('0','abc','65','inf','nan'):
             with self.assertRaises(ValueError): sim.guardar(dict(config,night=value))
@@ -90,6 +91,40 @@ class Modos(unittest.TestCase):
                        dict(puntos=[['texto',22]]),dict(cuenta='local')):
             with self.assertRaises(ValueError): pf.validar(dict(d,inicio=dict(d['inicio'],**cambio)))
         with self.assertRaises(ValueError): pf.validar(dict(d,close=True))
+
+    @ventana
+    def test_hora_y_perfil_inicial(self):
+        import perfiles as pf
+        root=tk.Tk()
+        self.addCleanup(root.destroy)
+        with patch('tkinter.messagebox.showerror') as error:
+            sim.panel(root,None,None)
+            root.update()
+            combos=[w for w in widgets(root) if w.winfo_class()=='TCombobox']
+            horas=next(w for w in combos if '23:00' in w.cget('values'))
+            nivel=next(w for w in combos if pf.LATENTE in w.cget('values'))
+            botones={w.cget('text'):w for w in widgets(root) if w.winfo_class() in ('TButton','TCheckbutton')}
+            iman=botones['Zonas imán de combate']
+            self.assertEqual(nivel.get(),pf.LATENTE)
+            self.assertFalse(iman.instate(['selected']))
+            self.assertEqual(horas.get(),'09:00')
+            self.assertEqual(len(horas.cget('values')),24)
+            horas.set('00:00')
+            botones['Hora fija al arrancar'].invoke()
+            self.assertTrue(horas.instate(['disabled']))
+            botones['Hora fija al arrancar'].invoke()
+            self.assertTrue(horas.instate(['readonly','!disabled']))
+            botones['Guardar ensayo'].invoke()
+            self.assertEqual(sim.recuperar(sim.copias()[0])['horaInicio'],0)
+            nivel.set(pf.CONTROL)
+            nivel.event_generate('<<ComboboxSelected>>')
+            self.assertTrue(iman.instate(['selected']))
+            botones['Valores iniciales'].invoke()
+            self.assertEqual(horas.get(),'09:00')
+            self.assertFalse(iman.instate(['selected']))
+            botones['Recuperar ensayo'].invoke()
+            self.assertEqual(horas.get(),'00:00')
+            error.assert_not_called()
 
     @ventana
     def test_perimetro(self):

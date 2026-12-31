@@ -76,7 +76,6 @@ def produccion(w):
     meter=tk.StringVar(value='Sin proceso iniciado desde el panel')
     s,m,pw,level=[tk.StringVar() for _ in range(4)]
     close,rain=tk.BooleanVar(value=True),tk.BooleanVar(value=True)
-    level.set('Equilibrado')
     day=tk.StringVar(value='4')
     night=tk.StringVar(value='2')
     gear=tk.StringVar(value=equipo.VANILLA)
@@ -115,15 +114,15 @@ def produccion(w):
     ttk.Label(body,text='Solo al crear').grid(row=2,column=2)
     botin=tk.BooleanVar(value=True)
     atajos=tk.BooleanVar(value=True)
-    iman=tk.BooleanVar(value=True)
-    diurno=tk.BooleanVar(value=True)
+    level.set(pf.DENSA if mapa.get()==pf.mapas.LIVONIA else pf.LATENTE)
+    iman=tk.BooleanVar(value=level.get()!=pf.LATENTE)
+    reloj=opciones.Reloj(w)
     campos=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear)
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in campos.items()},custom=custom.copy()))
         if not botin.get(): d['botin']=False
         if not atajos.get(): d['atajos']=False
-        if not iman.get(): d['iman']=False
-        if not diurno.get(): d['diurno']=False
+        reloj.incluir(d)
         return d
     cuentas={}
     def cargar(data):
@@ -134,10 +133,11 @@ def produccion(w):
         mapa.set(destino)
         combo.configure(values=pf.POR_MAPA[destino])
         barra.previo=destino
+        barra.nivel_anterior=data['level']
         atajos.set(data.get('atajos',True))
         iman.set(data.get('iman',True))
         botin.set(data.get('botin',True))
-        diurno.set(data.get('diurno',True))
+        reloj.cargar(data)
         barra.inicio=data.get('inicio')
         barra.vision=data.get('vision')
         barra.jugadores=data.get('jugadores',{})
@@ -157,7 +157,7 @@ def produccion(w):
         return a.terreno.nombre+' · Rutas y mods comprobados. '+('Aplica el perfil tras cerrar el servidor.' if a.ai.exists() else 'Arranca para generar la plantilla.' if a.cfg.exists() else 'Elige una clave y prepara el servidor.')
     def prepare():
         a=server()
-        result=a.prepare(pw.get(),close.get(),rain.get(),diurno.get())
+        result=a.prepare(pw.get(),close.get(),rain.get(),reloj.fijo.get(),reloj.valor())
         dump(paths,[str(a.s),str(a.mods[0].parent),mapa.get()])
         pw.set('')
         return result
@@ -208,7 +208,7 @@ def produccion(w):
     def start():
         finalizar()
         a=server()
-        if a.original.exists() and (a.mision_pendiente() or not a.reloj_coincide(diurno.get()) or cuentas!=a.cuentas() or pf.diferencias(a.settings(),datos())!='Sin diferencias de juego.'):
+        if a.original.exists() and (a.mision_pendiente() or not a.reloj_coincide(reloj.fijo.get(),reloj.valor()) or cuentas!=a.cuentas() or pf.diferencias(a.settings(),datos())!='Sin diferencias de juego.'):
             if not messagebox.askyesno('Cambios sin aplicar','Arrancar usará la configuración guardada en disco. ¿Continuar sin aplicar lo editado?',parent=w,default='no'):
                 return
         registro=informes.preparar(a)
@@ -233,11 +233,11 @@ def produccion(w):
         cambios=pf.diferencias(a.settings(),d)
         if a.mision_pendiente():
             cambios+=f'\nAplicar actualizará la misión a {jugadores.VERSION}.'
-        if not a.reloj_coincide(diurno.get()):
+        if not a.reloj_coincide(reloj.fijo.get(),reloj.valor()):
             if cambios=='Sin diferencias de juego.': cambios=''
             cambios+='\nSe actualizará el reloj de arranque del servidor.'
         aviso=pf.resumen(rows)+'\n'+('Carga superior al perfil Intenso. Vigila los FPS.\n' if pf.totales(rows)[2]>26 else '')
-        aviso+=('El reloj volverá a las 09:00 con cada arranque.\n' if diurno.get() else 'El reloj conservará la hora guardada.\n')
+        aviso+=(f'El reloj volverá a las {reloj.hora.get()} con cada arranque.\n' if reloj.fijo.get() else 'El reloj conservará la hora guardada.\n')
         jugadores.validar(d.get('jugadores',{}),cuentas)
         if d.get('vision')!=a.settings().get('vision'):
             aviso+='Se actualizará la visibilidad nocturna global de Expansion.\n'
@@ -279,7 +279,7 @@ def produccion(w):
     buttons(3,[('1   Comprobar',validate),('2   Preparar',prepare),('Arrancar',start),('Parar / reiniciar · conservar partida',parar),('Actividad IA',contadores)])
     herramientas=ttk.Frame(body)
     herramientas.grid(row=4,columnspan=3,sticky='ew',pady=4)
-    barra=opciones.Barra(w,herramientas,level,datos,cargar,info,True,server,mapa)
+    barra=opciones.Barra(w,herramientas,level,datos,cargar,info,True,server,mapa,iman)
     row(5,'Mapa y patrullas')
     terrenos=ttk.Frame(body)
     terrenos.grid(row=5,column=1,sticky='w')
@@ -294,7 +294,7 @@ def produccion(w):
             return
         if barra.cambiar_mapa(combo): run(validate)
     elegir_mapa.bind('<<ComboboxSelected>>',cambiar_mapa)
-    combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
+    combo.bind('<<ComboboxSelected>>',barra.elegir_nivel)
     ttk.Button(body,text='Aparición humana…',command=lambda:run(lambda:barra.apariciones(close))).grid(row=6,column=1,sticky='w')
     ttk.Checkbutton(body,text='Atajos 1–8',variable=atajos).grid(row=6,column=0,sticky='w')
     casillas=ttk.Frame(body)
@@ -313,7 +313,7 @@ def produccion(w):
     for title,var in [('Día ×',day),('Noche adicional ×',night)]:
         ttk.Label(line,text=title).pack(side='left')
         ttk.Entry(line,textvariable=var,width=6).pack(side='left')
-    ttk.Checkbutton(line,text='Arrancar a las 09:00',variable=diurno).pack(side='left')
+    reloj.mostrar(line,'left')
     preview=tk.StringVar()
     def rate(*args):
         try: preview.set('Noche efectiva × %g'%(float(day.get().replace(',','.'))*float(night.get().replace(',','.'))))

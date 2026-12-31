@@ -1,3 +1,54 @@
+# MongeCo-op 1.20 · Amenaza latente y hora de arranque
+
+## Distribuir las patrullas
+
+El objetivo es encontrar adversarios armados tras un rato en el NWAF sin convertir cada disparo en una convocatoria general. En Chernarus, los perfiles nuevos parten de [Amenaza latente](interior.py). Conservamos los perfiles anteriores, los ajustes guardados y el inicio de Livonia. La guía recoge la puntería por rol. El daño sigue en ×1.
+
+- **West** tiene un máximo de 21 efectivos. El NWAF y Tisy disponen cada uno de una escuadra de 3–4 con formación en V y un puesto opcional. En el NWAF puede aparecer un tirador del mismo bando. Kamensk, Vybor, Zelenogorsk y Stary Sobor tienen puestos de 1–2 con un 60 % de probabilidad por origen.
+- **Mercenaries** agrupa a los supervivientes para evitar enfrentamientos de rutina entre ellos. Hasta ocho grupos de 1–2 buscan mejoras con `ALL`. **Raiders** aporta hasta tres bandidos solitarios con un 45 % por origen. Así puede seguir habiendo tiroteos entre facciones. Las relaciones y la decisión de abrir fuego siguen en manos de Expansion.
+- El nuevo equipo intermedio reúne arma, cargador, reserva compatible, ropa, mochila, chaleco, vendas y cuchillo. El panel genera `MongeInteriorLoadout.json` solo cuando lo necesita y se detiene si encuentra una variante local diferente. Las tres alternativas usan el mismo nombre de conjunto [para que Expansion elija una](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/Core/Scripts/4_World/DayZExpansion_Core/Classes/Prefab/ExpansionPrefabObject.c#L336-L360). Comprobar montaje, munición y espacio en el juego.
+- Desactivamos las zonas imán por defecto en este perfil. El radio de investigación del ruido es de 90–170 m. Los tiempos de reaparición por origen pasan a 15–25 minutos. Otro origen disponible puede activarse antes.
+- West pide `UnlimitedReload=4` para infectados. Expansion [combina las opciones globales con las de patrulla y consulta el último tipo de objetivo](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/AI/eAIBase.c#L1710-L1749). Esta medida busca conservar munición frente a infectados. Sigue haciendo falta poder recargar. Si hay una opción global más amplia, prevalece también. Puede desactivarse por fila.
+
+### Comprobación de distancias
+
+Para un jugador inmóvil, contamos orígenes dentro del intervalo de activación de cada fila, aplicamos su límite de grupos y multiplicamos por su tamaño máximo. Las coordenadas X/Z se expresan en metros.
+
+| Ubicación | Perímetro de Guerra | Amenaza latente |
+| --- | ---: | ---: |
+| Centro del imán NWAF (4550, 10300) | 13 patrullas, 30 IA | 4 patrullas, 10 IA |
+| Centro de aparición NWAF (3858, 9899) | 15 patrullas, 32 IA | 6 patrullas, 13 IA |
+
+Ambos perfiles permiten 20 patrullas y 40 IA en el mapa. Los 40 orígenes nuevos están separados más de 400 m y coinciden, redondeados al metro, con puntos de [cfgeventspawns.xml](https://github.com/BohemiaInteractive/DayZ-Central-Economy/blob/7d5a0298ed1382d36e1d95c86f4b88b981961a5f/dayzOffline.chernarusplus/cfgeventspawns.xml). Ninguno se activa desde los 49 puntos de aparición costera de referencia. Los cálculos excluyen azar, patrullas ya presentes, movimientos y otros jugadores. El terreno y la navegación requieren comprobación en partida.
+
+## Qué hace Expansion al saquear y recorrer casas
+
+Revisión de los [scripts públicos de Expansion](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a) en la revisión `bd99afc`. La compilación de Workshop del anfitrión podría diferir.
+
+| Situación | Comportamiento que aparece en el código |
+| --- | --- |
+| Infectado muerto | La IA puede [añadir el contenido del cadáver a los objetos candidatos](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/AI/eAIBase.c#L3475-L3497) al detectarlo como [inactivo](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/Targets/eAIEntityTargetInformation.c#L61-L67). |
+| Otra IA muerta | [Considera armas, vendas, cargadores, material de reparación y ropa equipada](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/AI/eAIBase.c#L3177-L3202). También entra una IA enemiga inconsciente. |
+| Humano muerto | En la [rama de jugadores](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/AI/eAIBase.c#L3203-L3216) examina los huecos de hombro y arma cuerpo a cuerpo si el grupo es persistente y tiene nombre de base. Nuestras patrullas llevan [Persist](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/Patrols/eAIDynamicPatrol.c#L632-L635) a cero. Los objetos que caen al suelo se pueden evaluar por separado. |
+| Casa | Puede [abrir y cerrar puertas](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/AI/eAIBase.c#L11748-L11774). El grupo [elige un edificio próximo y lo marca visitado al seleccionarlo](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/eAIGroup.c#L352-L404), incluso antes de entrar. |
+| Planta superior | Para un edificio accesible, el [destino habitual](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/Buildings/BuildingBase.c#L236-L253) es un punto del edificio. Al [comprobar la llegada](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/FSM/states/eaistate_traversingwaypoints.c#L87-L114) se igualan las alturas para medir la distancia horizontal. No encontramos una rutina de inspección de cada habitación o planta. Puede subir si hay otro objetivo y una ruta válida. |
+
+`ALL` amplía lo que se puede recoger. La [transición para guardar un objeto](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/FSM/states/eaistate_takeitemtoinventory.c#L43-L102) exige, entre otras condiciones, estar a dos metros como máximo y tener acceso al objeto. Las armas tienen su propio flujo. Un objeto candidato puede quedarse en su sitio.
+
+### Mejorar la IA sin mantener una copia de Expansion
+
+Un primer complemento propio podría utilizar [eAICallbacks](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Classes/eaicallbacks.c) para registrar cambios de objetivo, línea de visión, amenaza y cobertura. Los avisos disponibles no confirman recogidas. Para medirlas habría que registrar transferencias reales de inventario y su procedencia. En MongeCo-op, MongeIman registra destinos y MongeTactica toma muestras cada 30 segundos. Un porche puede contar como techo.
+
+El ensayo siguiente sería acotar dos modelos de casa y registrar la entrada y la altura en puntos interiores verificados. Probar con un grupo ocioso, una planta por vez, con abandono por amenaza o ruta fallida. Comparar visitas completadas, objetos recogidos, atascos y coste por sesión con y sin ese recorrido. Antes de distribuir el complemento hay que comprobar dependencias, firmas y si requiere instalación en los clientes.
+
+La [licencia de Expansion](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/Scripts/Data/Licence.html) restringe la modificación y la redistribución. También hay [archivos con cláusula sin obras derivadas](https://github.com/salutesh/DayZ-Expansion-Scripts/blob/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/3_Game/DayZExpansion_AI/Settings/Patrols/ExpansionAIPatrolBase.c#L1-L11). Antes de mantener una versión modificada habría que aclarar permisos con sus autores. Esta entrega utiliza configuración propia y no incluye código de Expansion ni ese complemento experimental.
+
+## Reloj y validación
+
+El selector comparte la misma lógica en Desarrollo y Producción. `diurno` conserva la compatibilidad con los perfiles antiguos. `horaInicio` acepta enteros de 0 a 23, con 9 por omisión. Se conserva la fecha de cada mapa. Desmarcar la casilla pide `SystemTime` con persistencia. El servidor usa la configuración guardada hasta aplicar los cambios.
+
+Pasaron 77 pruebas con Python 3.12 y las misiones oficiales de Chernarus y Livonia, incluidas 13 de interfaz con Tk en una pantalla virtual de Linux. Se probaron las 24 horas en ambos mapas, la validación, la importación, la comparación, la simulación, la preparación y la aplicación en una instalación temporal, así como la lectura de los ajustes. Quedan pendientes en DayZ la compilación de Enforce, los inventarios al aparecer, la navegación, la frecuencia de combate y el rendimiento. El protocolo de prueba está en [PRIMERO-LUNA.txt](PRIMERO-LUNA.txt).
+
 # MongeCo-op 1.18 · Black Ops Claux · AK y Mosin
 
 El kit Black Ops Claux · AK lleva un KA-74 con miras abiertas y tres cargadores de 45, un Mosin 91/30 cargado con mira PU, dos cajas de 20 cartuchos de 7,62 × 54 mm y una lata de beicon. Conserva la camisa, el portaplacas y los suministros. Lleva pañuelo negro, calzado de senderismo bajo negro y guantes en la mochila. Black Ops Claux conserva la Tundra y el MP5-K.

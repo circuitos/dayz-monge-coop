@@ -8,6 +8,41 @@ import inicio
 import mapas
 
 
+class Reloj:
+    HORAS = [f'{h:02d}:00' for h in range(24)]
+
+    def __init__(self, parent, pendiente=None):
+        self.fijo = tk.BooleanVar(parent, value=True)
+        self.hora = tk.StringVar(parent, value=self.HORAS[9])
+        if pendiente:
+            self.fijo.trace_add('write', pendiente)
+            self.hora.trace_add('write', pendiente)
+
+    def mostrar(self, parent, side='top'):
+        linea = ttk.Frame(parent)
+        linea.pack(side=side, anchor='w')
+        ttk.Checkbutton(linea, text='Hora fija al arrancar', variable=self.fijo).pack(side='left')
+        horas = ttk.Combobox(linea, textvariable=self.hora, values=self.HORAS, width=6, height=12)
+        horas.pack(side='left', padx=4)
+        def estado(*_):
+            horas.configure(state='readonly' if self.fijo.get() else 'disabled')
+        self.fijo.trace_add('write', estado)
+        estado()
+
+    def cargar(self, datos):
+        self.fijo.set(datos.get('diurno', True))
+        self.hora.set(self.HORAS[datos.get('horaInicio', 9)])
+
+    def valor(self):
+        return self.HORAS.index(self.hora.get())
+
+    def incluir(self, datos):
+        if not self.fijo.get():
+            datos['diurno'] = False
+        if self.valor() != 9:
+            datos['horaInicio'] = self.valor()
+
+
 def mostrar(parent,title,body):
     top=tk.Toplevel(parent)
     top.title(title)
@@ -63,6 +98,7 @@ def editor(parent,rows,aceptar,mapa=None):
     campos={}
     controles={}
     ajustes={}
+    recarga=tk.BooleanVar(top)
     def editar_conducta():
         def guardar(c,d):
             ajustes.clear()
@@ -102,7 +138,11 @@ def editor(parent,rows,aceptar,mapa=None):
         controles[k]=box
         box.grid(row=y,column=x+1,sticky='w',padx=4,pady=1)
 
+    ttk.Checkbutton(form,text='Recarga ilimitada contra infectados',variable=recarga).grid(
+        row=7,column=2,columnspan=2,sticky='w',padx=4)
+
     def cargar(r):
+        recarga.set(r.get('recargaInfectados',False))
         ajustes.clear()
         ajustes.update(r.get('conducta',{}))
         aviso.set(ajustes.get('rol','Plantilla de Expansion')+' · '+ajustes.get('bando',r['faccion']))
@@ -139,6 +179,8 @@ def editor(parent,rows,aceptar,mapa=None):
         except ValueError:
             raise ValueError('Usa números enteros en los campos numéricos.')
         if ajustes: r['conducta']=ajustes.copy()
+        if recarga.get() or (tree.selection() and 'recargaInfectados' in rows[indice()]):
+            r['recargaInfectados']=recarga.get()
         if tree.selection() and 'puntos' in rows[indice()]:
             r['puntos']=rows[indice()]['puntos']
         pf.filas(pf.LIBRE,[r],mapa)
@@ -186,7 +228,9 @@ def editor(parent,rows,aceptar,mapa=None):
 
 
 class Barra:
-    def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None,mapa=None):
+    def __init__(self,parent,frame,level,datos,cargar,estado,produccion=False,servidor=None,mapa=None,iman=None):
+        self.iman=iman
+        self.nivel_anterior=level.get()
         self.terreno=mapa or tk.StringVar(master=parent,value=mapas.CHERNARUS)
         self.previo=self.terreno.get()
         self.ia=None
@@ -213,6 +257,12 @@ class Barra:
     def nombre(self):
         return self.terreno.get()
 
+    def elegir_nivel(self,evento=None):
+        self.ia=None
+        if self.iman is not None and pf.LATENTE in (self.nivel_anterior,self.level.get()):
+            self.iman.set(self.level.get()!=pf.LATENTE)
+        self.nivel_anterior=self.level.get()
+
     def cambiar_mapa(self,niveles):
         # Las coordenadas y los perfiles propios de un mapa no sirven en el otro.
         nuevo=self.nombre()
@@ -226,11 +276,14 @@ class Barra:
         self.ia=self.inicio=None
         niveles.configure(values=pf.POR_MAPA[nuevo])
         if self.level.get() not in pf.LEVELS:
-            self.level.set(pf.DENSA if nuevo==mapas.LIVONIA else pf.ACTIVO)
+            self.level.set(pf.DENSA if nuevo==mapas.LIVONIA else pf.LATENTE)
+            self.elegir_nivel()
         self.estado.set('Mapa '+nuevo+' · mundo, copias e informes independientes · '+self.level.get())
         return True
 
     def incluir(self,d):
+        if self.iman is not None and (not self.iman.get() or self.level.get()==pf.LATENTE):
+            d['iman']=self.iman.get()
         if self.nombre()!=mapas.CHERNARUS: d['mapa']=self.nombre()
         if self.inicio: d['inicio']=self.inicio
         if self.vision is not None: d['vision']=self.vision.copy()
@@ -242,6 +295,7 @@ class Barra:
     def aceptar(self,rows):
         self.ia=rows
         self.level.set(pf.LIBRE)
+        self.nivel_anterior=pf.LIBRE
         self.estado.set(pf.resumen(rows)+' · '+('Pendiente de aplicar' if self.produccion else 'Pulsa Simular'))
 
     def filas(self):

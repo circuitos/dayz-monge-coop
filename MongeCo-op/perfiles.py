@@ -6,6 +6,7 @@ import equipo
 import jugadores
 import inicio
 import mapas
+import interior
 import conducta as ia19
 
 BASE = Path(__file__).resolve().parent
@@ -20,7 +21,8 @@ RADIO=2500
 DENSA='Livonia Densa'
 SWAROG='Perímetro de Swarog'
 GUERRAS=(*GUERRA,SWAROG)
-POR_MAPA={mapas.CHERNARUS:[*LEVELS,ia19.VIVO,ACTIVO,*GUERRA],mapas.LIVONIA:[*LEVELS,DENSA,SWAROG]}
+LATENTE=interior.NIVEL
+POR_MAPA={mapas.CHERNARUS:[*LEVELS,ia19.VIVO,ACTIVO,*GUERRA,LATENTE],mapas.LIVONIA:[*LEVELS,DENSA,SWAROG]}
 NIVELES=POR_MAPA[mapas.CHERNARUS]
 # Segundos de reaparición y de espera. Expansion revisa cada patrulla cada 5 s.
 RAPIDO=45
@@ -115,7 +117,7 @@ FACCIONES = {'Civilian':('Civiles','SurvivorLoadout'), 'Raiders':('Bandidos','Ba
              'West':('Militares','WestLoadout'), 'East':('Este','EastLoadout'),
              'Guards':('Guardias','PoliceLoadout'), 'Mercenaries':('Mercenarios','WestLoadout'),
              SNIPER_ROLE:('Francotirador',SNIPER_LOADOUT)}
-KITS = sorted({v[1] for v in FACCIONES.values()})
+KITS = sorted({v[1] for v in FACCIONES.values()} | {interior.KIT})
 RUTAS = {'ROAMING':'Errante','ROAMING_LOCAL':'Recorrido local'}
 LIMITES = {'grupos':(1,100),'min':(1,20),'max':(1,20),'prob':(1,100),'precisionMin':(0,100),
            'precisionMax':(0,100),'desde':(1,20000),'hasta':(2,30000),'retirada':(3,40000),
@@ -145,6 +147,10 @@ def fila(fac,grupos=1,precision=32):
 def filas(level,ia=None,mapa=None):
     terreno=mapas.terreno(mapa)
     if level in (DENSA,SWAROG): mapa,terreno=mapas.LIVONIA,mapas.terreno(mapas.LIVONIA)
+    if level==LATENTE:
+        exigir(terreno.nombre==mapas.CHERNARUS,'Amenaza latente requiere Chernarus.')
+        exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
+        return filas(LIBRE,interior.filas(fila,terreno.catalogo),mapa)
     if level in GUERRAS:
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
         return filas(LIBRE,perimetro(level),mapa)
@@ -158,7 +164,8 @@ def filas(level,ia=None,mapa=None):
     exigir(level==LIBRE and isinstance(ia,list) and len(ia)<=100,'Perfil de IA incorrecto (máximo 100 filas).')
     for i,r in enumerate(ia,1):
         err='Patrulla '+str(i)+' · '
-        exigir(isinstance(r,dict) and set(r)-{'puntos','conducta'}==set(fila('Civilian')),err+'campos incorrectos.')
+        exigir(isinstance(r,dict) and set(r)-{'puntos','conducta','recargaInfectados'}==set(fila('Civilian')),err+'campos incorrectos.')
+        exigir(type(r.get('recargaInfectados',False)) is bool,err+'la recarga contra infectados debe ser booleana.')
         exigir(r['faccion'] in FACCIONES and r['kit'] in KITS and r['ruta'] in RUTAS
                and r['saqueo'] in ia19.SAQUEO,err+'revisa facción, equipo, ruta y saqueo.')
         if r['faccion']==SNIPER_ROLE:
@@ -192,17 +199,23 @@ def resumen(rows):
     return '%d facciones · hasta %d patrullas y %d IA'%totales(rows)
 
 
+def validar_reloj(diurno, horaInicio):
+    exigir(type(diurno) is bool,'El ajuste de hora fija debe ser booleano.')
+    exigir(type(horaInicio) is int and 0<=horaInicio<=23,'Elige una hora de inicio entera entre 0 y 23.')
+
+
 def validar(datos):
     d=copy.deepcopy(datos)
     claves={'level','gear','day','night','rain','close','custom'}
-    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','botin','iman','mapa','atajos'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','horaInicio','botin','iman','mapa','atajos'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
     exigir(type(d.get('botin',True)) is bool,'El botín debe ser booleano.')
     exigir(type(d.get('atajos',True)) is bool,'Los atajos deben ser booleanos.')
+    if d['level']==LATENTE: d.setdefault('iman',False)
     exigir(type(d.get('iman',True)) is bool,'Las zonas imán deben ser booleanas.')
     mapa=mapas.terreno(d.get('mapa')).nombre
     if mapa==mapas.CHERNARUS: d.pop('mapa',None)
     exigir(d['level']==LIBRE or d['level'] in POR_MAPA[mapa],'El perfil de patrullas no corresponde a '+mapa+'.')
-    exigir(type(d.get('diurno',True)) is bool,'El inicio diurno debe ser booleano.')
+    validar_reloj(d.get('diurno',True),d.get('horaInicio',9))
     if 'inicio' in d:
         inicio.validar(d['inicio'],mapa)
         exigir(d['close'] is False,'El inicio conjunto es incompatible con Cercana.')
@@ -230,7 +243,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14','MongeCo-op/1.17','MongeCo-op/1.18'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14','MongeCo-op/1.17','MongeCo-op/1.18','MongeCo-op/1.20'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -255,6 +268,8 @@ def exportar(path,datos):
         version='MongeCo-op/1.14'
     if any(v['gear']==jugadores.CLAUX_AK for v in d.get('jugadores',{}).values()):
         version='MongeCo-op/1.18'
+    if 'horaInicio' in d or d['level']==LATENTE or any('recargaInfectados' in r or r['kit']==interior.KIT for r in d.get('ia') or []):
+        version='MongeCo-op/1.20'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
@@ -270,7 +285,7 @@ def diferencias(a,b):
         out['Atajos al nacer']=d.get('atajos',True)
         out['Zonas imán']=d.get('iman',True)
         out['Botín IA']=d.get('botin',True)
-        out['Reloj al arrancar']='09:00' if d.get('diurno',True) else 'Persistente'
+        out['Reloj al arrancar']=f"{d.get('horaInicio',9):02d}:00" if d.get('diurno',True) else 'Persistente'
         if 'inicio' in d:
             for k,v in d['inicio'].items(): out['Inicio · '+k]=v
         if d['gear']==equipo.CUSTOM:
@@ -282,6 +297,7 @@ def diferencias(a,b):
             for clave,valor in r.get('conducta',{}).items():
                 out[f'Grupo {i} · '+ia19.ETIQUETAS[clave]]=valor
             out[f'Grupo {i} · orígenes X/Z']=str(r.get('puntos','Automáticos'))
+            out[f'Grupo {i} · recarga contra infectados']=r.get('recargaInfectados',False)
             for k,nombre in zip(['faccion','kit','ruta','saqueo']+list(LIMITES),['Facción','Equipo','Ruta','Saqueo']+ETIQUETAS):
                 out[f'Grupo {i} · {nombre}']=r[k]
         return out
@@ -341,7 +357,7 @@ def patrullas(obj,level,ia=None,vista=False,botin=True,mapa=None):
                          AccuracyMin=r['precisionMin']/100,AccuracyMax=r['precisionMax']/100,
                          Chance=r['prob']/100,MinDistRadius=r['desde'],MaxDistRadius=r['hasta'],
                          DespawnRadius=r['retirada'],RespawnTime=r['reaparicion'],DespawnTime=r['espera'],
-                         Persist=0,CanBeTriggeredByAI=0,UnlimitedReload=0,LootingBehaviour=r['saqueo'],
+                         Persist=0,CanBeTriggeredByAI=0,UnlimitedReload=4 if r.get('recargaInfectados') else 0,LootingBehaviour=r['saqueo'],
                          EnableFlankingOutsideCombat=1)
                 ia19.aplicar(p,r)
                 result.append(p)
@@ -375,7 +391,7 @@ def patrullas(obj,level,ia=None,vista=False,botin=True,mapa=None):
                      SniperProneDistanceThreshold=150,Chance=r['prob']/100,
                      MinDistRadius=r['desde'],MaxDistRadius=r['hasta'],DespawnRadius=r['retirada'],
                      RespawnTime=r['reaparicion'],DespawnTime=r['espera'],Persist=0,
-                     CanBeTriggeredByAI=0,UnlimitedReload=0,LootingBehaviour=r['saqueo'],
+                     CanBeTriggeredByAI=0,UnlimitedReload=4 if r.get('recargaInfectados') else 0,LootingBehaviour=r['saqueo'],
                      ObjectClassName='',UseRandomWaypointAsStartPoint=1,
                      MinSpreadRadius=0,MaxSpreadRadius=0,
                      Waypoints=[' '.join(map(str,pt)) if cadenas else list(pt) for pt in candidatos])

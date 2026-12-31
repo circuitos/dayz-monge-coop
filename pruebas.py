@@ -152,6 +152,16 @@ class Pruebas(unittest.TestCase):
             botones()['Aceptar lista'].invoke()
             self.assertEqual(resultado[0][-1]['max'],1)
             self.assertEqual(len(resultado[0]),4)
+            opciones.editor(root,pf.filas(pf.LATENTE),resultado.append)
+            root.update_idletasks()
+            recarga=next(w for w in widgets(root) if w.winfo_class()=='TCheckbutton'
+                         and w.cget('text')=='Recarga ilimitada contra infectados')
+            self.assertTrue(recarga.instate(['selected']))
+            recarga.invoke()
+            botones()['Actualizar fila'].invoke()
+            botones()['Aceptar lista'].invoke()
+            self.assertFalse(resultado[-1][0]['recargaInfectados'])
+            self.assertTrue(resultado[-1][1]['recargaInfectados'])
             err.assert_not_called()
         class Proceso:
             returncode=0
@@ -532,8 +542,12 @@ class Pruebas(unittest.TestCase):
             nombre='Livonia' if nivel in (pf.DENSA,pf.SWAROG) else None
             for r in filas:
                 fijo=r['faccion']==pf.SNIPER_ROLE
-                self.assertLessEqual(r['espera'],45)
-                self.assertLessEqual(r['reaparicion'],180 if fijo else 45)
+                if nivel==pf.LATENTE:
+                    self.assertEqual(r['espera'],180)
+                    self.assertIn(r['reaparicion'],(900,1200,1500))
+                else:
+                    self.assertLessEqual(r['espera'],45)
+                    self.assertLessEqual(r['reaparicion'],180 if fijo else 45)
             obj,_,_=mapa.fuentes(mapa=nombre)
             for p in pf.patrullas(obj,nivel,mapa=nombre)['Patrols']:
                 self.assertEqual(p['EnableFlankingOutsideCombat'],-1 if p['Behaviour']=='HALT' and p['NumberOfAIMax']==1 else 1)
@@ -684,7 +698,15 @@ class Pruebas(unittest.TestCase):
             combos=[w for w in widgets(win) if w.winfo_class()=='TCombobox']
             mapa=next(c for c in combos if 'Livonia' in c.cget('values'))
             nivel=next(c for c in combos if pf.PERIMETRO in c.cget('values'))
-            self.assertEqual((mapa.get(),nivel.get()),('Chernarus','Equilibrado'))
+            self.assertEqual((mapa.get(),nivel.get()),('Chernarus',pf.LATENTE))
+            horas=next(c for c in combos if '23:00' in c.cget('values'))
+            horas.set('19:00')
+            nivel.set('Equilibrado')
+            nivel.event_generate('<<ComboboxSelected>>')
+            with patch('opciones.confirmar',return_value=True) as confirmar:
+                next(b for b in widgets(win) if b.winfo_class()=='TButton' and b.cget('text')=='3   Aplicar').invoke()
+            self.assertIn('19:00',confirmar.call_args[0][1])
+            self.assertTrue(self.a.reloj_coincide(True,19))
             nivel.set(pf.PERIMETRO)
             mapa.set('Livonia')
             mapa.event_generate('<<ComboboxSelected>>')
@@ -696,6 +718,7 @@ class Pruebas(unittest.TestCase):
             mapa.event_generate('<<ComboboxSelected>>')
             root.update()
             self.assertEqual(nivel.get(),'Equilibrado')
+            self.assertEqual(horas.get(),'19:00')
             next(b for b in widgets(win) if b.winfo_class()=='TButton' and b.cget('text')=='Volver a Desarrollo').invoke()
         self.assertFalse(errores,errores)
 
@@ -719,6 +742,126 @@ class Pruebas(unittest.TestCase):
         a.apply(**dict(d,level=pf.CONTROL))
         self.assertEqual(a.cuentas(),ids)
         self.assertEqual(m.read(a.ai)['LoadBalancingCategories']['Global'][0]['MaxPatrols'],15)
+
+    def test_amenaza_interior(self):
+        import perfiles as pf, conducta, simulador, math, itertools
+        import xml.etree.ElementTree as ET
+        self.assertEqual(self.a.settings()['level'],pf.LATENTE)
+        self.assertFalse(self.a.settings()['iman'])
+        self.assertEqual(pf.validar(simulador.INICIO),pf.importar(pf.BIB/'Amenaza latente.json'))
+        ejemplo=pf.importar(pf.BASE/'Ejemplos/Duo-Amenaza.json')
+        self.assertEqual(ejemplo,dict(pf.importar(pf.BASE/'Ejemplos/Duo-AK.json'),level=pf.LATENTE,iman=False))
+        with self.assertRaises(ValueError): pf.validar(dict(ejemplo,mapa='Livonia'))
+        filas=pf.filas(pf.LATENTE)
+        self.assertEqual(pf.totales(filas),(3,20,40))
+        eventos={(round(float(p.get('x'))),round(float(p.get('z'))))
+                 for p in ET.parse(CE/'cfgeventspawns.xml').iter('pos') if p.get('x') and p.get('z')}
+        puntos=[tuple(pt) for r in filas for pt in r['puntos']]
+        self.assertEqual(len(set(puntos)),40)
+        self.assertTrue(set(puntos)<=eventos)
+        self.assertGreater(min(math.dist(a,b) for a,b in itertools.combinations(puntos,2)),400)
+        for r in filas:
+            normal=conducta.modelo(r['conducta']['rol'])
+            for k in ('precisionMin','precisionMax'): self.assertGreater(r[k],normal[k])
+            self.assertLessEqual(r['conducta']['NoiseInvestigationDistanceLimit'],170)
+            self.assertEqual(r['conducta']['DamageMultiplier'],1)
+            if r['faccion'] in ('Mercenaries','Raiders'):
+                self.assertEqual(r['kit'],pf.interior.KIT)
+                self.assertLessEqual(r['max'],2)
+        centro=pf.inicio.CATALOGO['NWAF']['centro']
+        for nivel,iman,spawn in [(pf.LATENTE,(4,10),(6,13)),(pf.GUERRA[1],(13,30),(15,32))]:
+            self.assertEqual(simulador.limites_locales(pf.NWAF,pf.filas(nivel)),iman)
+            self.assertEqual(simulador.limites_locales(centro,pf.filas(nivel)),spawn)
+            resumen=simulador.simular(dict(simulador.INICIO,level=nivel))['Resumen']
+            self.assertIn('hasta %d patrullas y %d IA'%iman,resumen)
+            self.assertIn('hasta %d patrullas y %d IA'%spawn,resumen)
+        for grupo in pf.mapas.terreno().referencia['grupos']:
+            for pt in grupo: self.assertEqual(simulador.limites_locales(pt,filas),(0,0))
+
+    def test_equipo_y_recarga_interior(self):
+        import perfiles as pf, simulador, interior, json
+        a=self.a
+        folder=a.profile/'ExpansionMod/Loadouts'
+        m.dump(folder/'WestLoadout.json',dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
+        previos={f:f.read_bytes() for f in folder.iterdir()}
+        prueba=simulador.simular(simulador.INICIO)
+        a.apply(**simulador.INICIO)
+        self.assertFalse(a.settings()['iman'])
+        self.assertNotIn('m_MongeImanes.Insert(', (a.m/'init.c').read_text('utf8'))
+        for f,antes in previos.items(): self.assertEqual(f.read_bytes(),antes)
+        kit=folder/(interior.KIT+'.json')
+        datos=m.read(kit)
+        self.assertEqual(datos,json.loads(prueba[kit.name]))
+        clases=set(m.re.findall(r'"ClassName": "([a-zA-Z0-9_]+)"',json.dumps(datos)))-{'WEAPON'}
+        self.assertTrue(clases<=set(e.catalog(CE)))
+        self.assertTrue({'Vest','Back'}<={s['SlotName'] for s in datos['InventoryAttachments']})
+        armas={'AKS74U':'Mag_AK74_30Rnd','UMP45':'Mag_UMP_25Rnd','CZ527':'Mag_CZ527_5rnd'}
+        for grupo in datos['Sets']:
+            self.assertEqual((grupo['ClassName'],grupo['Chance']),('WEAPON',1))
+            arma=grupo['InventoryAttachments'][0]['Items'][0]
+            cargador=armas.pop(arma['ClassName'])
+            self.assertTrue(m.contains_class(arma,cargador))
+            self.assertIn(dict(ClassName=cargador,Chance=1),grupo['InventoryCargo'])
+        self.assertFalse(armas)
+        filas=pf.filas(pf.LATENTE)
+        self.assertEqual(m.read(a.ai),pf.patrullas(m.read(a.original),pf.LIBRE,filas))
+        for patrulla in m.read(a.ai)['Patrols']:
+            self.assertEqual(patrulla['Persist'],0)
+            self.assertEqual(patrulla['UnlimitedReload'],4 if patrulla['Faction']=='West' else 0)
+        a.apply(**dict(simulador.INICIO,iman=True))
+        self.assertTrue(a.settings()['iman'])
+        self.assertIn('m_MongeImanes.Insert(', (a.m/'init.c').read_text('utf8'))
+        personalizado=dict(simulador.INICIO,level=pf.LIBRE,ia=filas,iman=False)
+        filas[0].pop('recargaInfectados')
+        pf.exportar(a.s/'ajuste.json',personalizado)
+        self.assertEqual(m.read(a.s/'ajuste.json')['formato'],'MongeCo-op/1.20')
+        self.assertEqual(pf.importar(a.s/'ajuste.json'),pf.validar(personalizado))
+        self.assertIn('recarga contra infectados',pf.diferencias(personalizado,simulador.INICIO))
+        filas[0]['recargaInfectados']=4
+        with self.assertRaises(ValueError): pf.validar(personalizado)
+        m.dump(kit,dict(privado=True))
+        antes=a.ai.read_bytes()
+        with self.assertRaises(ValueError): a.apply(**simulador.INICIO)
+        self.assertEqual(a.ai.read_bytes(),antes)
+        self.assertEqual(m.read(kit),dict(privado=True))
+
+    def test_hora_arranque(self):
+        import perfiles as pf, simulador
+        a=self.a
+        for nivel,mapa,fecha in [('Equilibrado','Chernarus','2011/09/20'),(pf.DENSA,'Livonia','2011/07/17')]:
+            for h in range(24):
+                d=dict(simulador.INICIO,level=nivel,mapa=mapa,horaInicio=h)
+                vista=simulador.simular(d)
+                self.assertIn(f'{fecha}/{h:02d}/00',vista['serverDZ.cfg'])
+                self.assertIn(f'{h:02d}:00 en cada arranque',vista['Resumen'])
+        for h in (0,23,9):
+            a.apply('Equilibrado',True,True,horaInicio=h)
+            self.assertTrue(a.reloj_coincide(True,h))
+            self.assertFalse(a.reloj_coincide(True,(h+1)%24))
+            self.assertEqual(a.settings().get('horaInicio',9),h)
+        a.apply('Equilibrado',True,True,diurno=False,horaInicio=18)
+        self.assertTrue(a.reloj_coincide(False,18))
+        self.assertIn('serverTime = "SystemTime";',a.cfg.read_text('utf8'))
+        pf.exportar(a.s/'tarde.json',a.settings())
+        self.assertEqual(pf.importar(a.s/'tarde.json'),a.settings())
+        self.assertIn('18:00',pf.diferencias(a.settings(),dict(a.settings(),diurno=True)))
+        antes=a.cfg.read_bytes()
+        for h in (True,False,9.0,12.5,-1,24,'08:00',None):
+            with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,horaInicio=h)
+            with self.assertRaises(ValueError): pf.validar(dict(simulador.INICIO,horaInicio=h))
+        self.assertEqual(a.cfg.read_bytes(),antes)
+
+    def test_preparar_con_hora(self):
+        a=m.Server(self.a.s,self.a.mods[0].parent,'Livonia')
+        # Misión ficticia independiente para recorrer la preparación sin otra instalación.
+        m.shutil.copytree(self.a.src,a.src)
+        with self.assertRaises(ValueError): a.prepare(m.secrets.token_hex(12),True,True,horaInicio=24)
+        self.assertFalse(a.d.exists())
+        a.prepare(m.secrets.token_hex(12),True,True,horaInicio=0)
+        self.assertEqual(a.settings()['horaInicio'],0)
+        self.assertTrue(a.reloj_coincide(True,0))
+        self.assertIn('2011/07/17/00/00',a.cfg.read_text('utf8'))
+        self.assertTrue(self.a.reloj_coincide(True))
 
     def test_reloj_diurno(self):
         import perfiles as pf
@@ -1411,6 +1554,8 @@ class Pruebas(unittest.TestCase):
         from unittest.mock import Mock
         ui=runpy.run_path(str(ROOT/'MongeCo-op/Panel.pyw'))
         a=self.a
+        m.dump(a.profile/'ExpansionMod/Loadouts/WestLoadout.json',
+               dict(Sets=[dict(ClassName='WEAPON',Items=[dict(ClassName=x) for x in ('Scout','Mag_Scout_5Rnd')])]))
         storage=a.m/'storage_1'
         storage.mkdir()
         root=tk.Tk()

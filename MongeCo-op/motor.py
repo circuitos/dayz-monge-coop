@@ -3,6 +3,7 @@ import tempfile
 import equipo
 import inicio as nacimientos
 import mapas
+import interior
 from jugadores import VERSION
 import os, json, shutil, subprocess, re, secrets, copy
 from pathlib import Path
@@ -11,8 +12,9 @@ import xml.etree.ElementTree as ET
 
 BASE = Path(__file__).resolve().parent
 MODS = {'1559212036':'CF','2545327648':'Dabs Framework','2291785308':'DayZ-Expansion-Core','2792982069':'DayZ-Expansion-AI'}
-from perfiles import LEVELS, SNIPER_LOADOUT, patrullas as patrols, validar
+from perfiles import LEVELS, SNIPER_LOADOUT, patrullas as patrols, validar, validar_reloj
 EXE = 'DayZServer_x64.exe'
+IMAN_POR_DEFECTO=object()
 def check(ok,why):
     if not ok: raise ValueError(why)
 def write(path,data):
@@ -68,7 +70,12 @@ def ajustar_mundo(data,close,rain):
 MANANA=mapas.terreno().manana
 
 
-def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=False,diurno=True,manana=MANANA):
+def hora_servidor(manana, diurno, horaInicio):
+    validar_reloj(diurno,horaInicio)
+    return f"{manana.rsplit('/',2)[0]}/{horaInicio:02d}/00" if diurno else 'SystemTime'
+
+
+def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=False,diurno=True,manana=MANANA,horaInicio=9):
     player=obj['PlayerData']
     file='MongeEquipo.json'
     check(not player.get('spawnGearPresetFiles') or player['spawnGearPresetFiles']==[file],
@@ -80,8 +87,7 @@ def ajustar_partida(cfg,obj,day,night,gear,custom,existente=False,gestionado=Fal
         pattern=r'(?mi)^[ \t]*'+name+r'\s*=\s*[^;\n]+;'
         cfg,n=re.subn(pattern,name+' = '+str(v)+';',cfg)
         check(n==1,'Revisa el ajuste único de '+name)
-    check(type(diurno) is bool,'Revisa el reloj inicial.')
-    hora=manana if diurno else 'SystemTime'
+    hora=hora_servidor(manana,diurno,horaInicio)
     for name,value in [('serverTime','"'+hora+'"'),('serverTimePersistent',str(int(not diurno)))]:
         patron=r'(?mi)^[ \t]*'+name+r'[ \t]*=[ \t]*[^;\r\n]+;'
         cfg,n=re.subn(patron,name+' = '+value+';',cfg)
@@ -185,8 +191,9 @@ class Server:
         return keys
     def owned(self):
         check((self.d/'MongeCo-op.id').is_file() and self.m.is_dir() and self.cfg.is_file(),'Primero prepara la misión de '+self.terreno.nombre+'.')
-    def prepare(self,pw,close,rain,diurno=True):
+    def prepare(self,pw,close,rain,diurno=True,horaInicio=9):
         stopped()
+        hora=hora_servidor(self.terreno.manana,diurno,horaInicio)
         keys=self.validate()
         check(not self.m.exists() and not self.d.exists(),'MongeCo-op ya existe en '+self.terreno.nombre+'. Para modificarlo usa Aplicar.')
         check(re.fullmatch('[a-zA-Z0-9_-]{12,48}',pw),'Usa de 12 a 48 letras sin tildes, números, guion o guion bajo.')
@@ -221,12 +228,15 @@ class Missions {
         template = "%s";
     };
 };
-'''%(self.terreno.carpeta,pw,secrets.token_hex(12),self.terreno.manana if diurno else "SystemTime",int(not diurno),self.m.name))
-            ajustes=dict(level='Equilibrado',close=close,rain=rain,day=4,night=2,gear=equipo.VANILLA,custom={})
+'''%(self.terreno.carpeta,pw,secrets.token_hex(12),hora,int(not diurno),self.m.name))
+            ajustes=dict(level=interior.NIVEL,close=close,rain=rain,day=4,night=2,gear=equipo.VANILLA,custom={})
             if not diurno: ajustes['diurno']=False
+            if horaInicio!=9: ajustes['horaInicio']=horaInicio
             if self.terreno.nombre!=mapas.CHERNARUS:
                 from perfiles import DENSA
                 ajustes.update(mapa=self.terreno.nombre,level=DENSA)
+            else:
+                ajustes['iman']=False
             # Las cuentas ya introducidas en el otro mapa se reutilizan sin salir del anfitrión.
             for otro in mapas.MAPAS.values():
                 cuentas=self.s/otro.carpeta/'identidades.json'
@@ -311,9 +321,9 @@ class Missions {
         return bool(necesita and (not control.exists() or 'botin' not in read(control)
                     or read(control).get('version')!=VERSION))
 
-    def reloj_coincide(self,diurno):
+    def reloj_coincide(self,diurno,horaInicio=9):
         cfg=self.cfg.read_text('utf-8-sig')
-        hora=self.terreno.manana if diurno else 'SystemTime'
+        hora=hora_servidor(self.terreno.manana,diurno,horaInicio)
         return (re.findall(r'(?mi)^\s*serverTime\s*=\s*"([^"]+)"\s*;',cfg)==[hora]
                 and re.findall(r'(?mi)^\s*serverTimePersistent\s*=\s*([01])\s*;',cfg)==[str(int(not diurno))])
 
@@ -358,19 +368,19 @@ class Missions {
             shutil.rmtree(old,ignore_errors=True)
         return 'Restaurada. Estado anterior guardado en '+str(safe)
 
-    def gameplay(self,day,night,gear,custom,diurno=True):
+    def gameplay(self,day,night,gear,custom,diurno=True,horaInicio=9):
         cfg=self.cfg.read_text(encoding='utf-8-sig')
         game=self.m/'cfggameplay.json'
         obj=read(game)
         files=ajustar_partida(cfg,obj,day,night,gear,custom,
-                              (self.m/'MongeEquipo.json').exists(),self.original.exists(),diurno,self.terreno.manana)
+                              (self.m/'MongeEquipo.json').exists(),self.original.exists(),diurno,self.terreno.manana,horaInicio)
         return {self.cfg if k=='serverDZ.cfg' else self.m/k:v for k,v in files.items()}
 
     def cuentas(self):
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True,iman=True,mapa=None,atajos=True):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True,iman=IMAN_POR_DEFECTO,mapa=None,atajos=True,horaInicio=9):
         stopped()
         self.validate()
         self.owned()
@@ -385,9 +395,12 @@ class Missions {
         import jugadores as individual
         if botin is not True: settings['botin']=botin
         if atajos is not True: settings['atajos']=atajos
-        if iman is not True: settings['iman']=iman
+        if iman is not IMAN_POR_DEFECTO and (iman is not True or level==interior.NIVEL):
+            settings['iman']=iman
         if mapa is not None: settings['mapa']=mapa
         if diurno is not True: settings['diurno']=diurno
+        validar_reloj(diurno,horaInicio)
+        if horaInicio!=9: settings['horaInicio']=horaInicio
         if inicio is not None: settings['inicio']=inicio
         if vision is not None: settings['vision']=vision
         if jugadores: settings['jugadores']=jugadores
@@ -397,9 +410,16 @@ class Missions {
         result=patrols(template,level,ia,botin=botin,mapa=mapa)
         sniper_path=self.profile/'ExpansionMod/Loadouts'/(SNIPER_LOADOUT+'.json')
         sniper_data=None
+        equipos_nuevos={}
         for kit in sorted({p['Loadout'] for p in result['Patrols']}):
             path=self.profile/'ExpansionMod/Loadouts'/(kit+'.json')
-            if kit==SNIPER_LOADOUT:
+            if kit==interior.KIT:
+                previsto=interior.equipo()
+                if path.exists():
+                    check(read(path)==previsto,'El equipo '+kit+' ha sido modificado. Conserva una copia y revisa el archivo antes de aplicar.')
+                else:
+                    equipos_nuevos[path]=previsto
+            elif kit==SNIPER_LOADOUT:
                 if sniper_path.exists():
                     sniper_data=read(sniper_path)
                 else:
@@ -411,7 +431,8 @@ class Missions {
             else:
                 check(path.exists(),'Falta el equipamiento '+kit)
                 check(read(path),'Equipamiento vacío '+kit)
-        updates=self.gameplay(day,night,equipo.VANILLA if jugadores else gear,custom or {},diurno)
+        updates=self.gameplay(day,night,equipo.VANILLA if jugadores else gear,custom or {},diurno,horaInicio)
+        updates.update(equipos_nuevos)
         if sniper_data is not None and not sniper_path.exists():
             updates[sniper_path]=sniper_data
         import conducta
