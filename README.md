@@ -1,26 +1,30 @@
-# MongeCo-op 1.15
+# MongeCo-op 1.16
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 56 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
+Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 59 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
 
-## Patrullas y suministros · 1.15
+## Botín variado e informes · 1.16
 
-[Descargar ZIP completo](entregas/MongeCo-op-1.15-ES.zip) · [Prompt de Luna](MongeCo-op/Prompt-ChatGPT.txt) · [Pruebas del apartado N](MongeCo-op/PRIMERO-LUNA.txt)
+[Descargar ZIP completo](entregas/MongeCo-op-1.16-ES.zip) · [Prompt de Luna](MongeCo-op/Prompt-ChatGPT.txt) · [Pruebas del apartado O](MongeCo-op/PRIMERO-LUNA.txt)
 
 **Actualización**. Cierra el panel tras la parada acordada. Actualiza en la misma carpeta. En Producción pulsa Comprobar, exporta y aplica el perfil instalado con copia. No pulses Preparar ni Nueva partida. Las filas A medida mantienen sus ajustes. Comprueba en Informes si quedan excepciones o fallos de cierre.
 
 En Perímetro de Guerra se mantienen los 20 grupos y 40 IA. También conservan sus cupos la variante de 28 y Swarog. Las patrullas móviles armadas caminan e investigan ruidos hasta 180–360 m según su rol. Militares y mercenarios avanzan agachados en formación y pueden flanquear hasta 300 y 260 m respectivamente. Las zonas imán pueden enviar un solo grupo cada 120 s y priorizan edificios accesibles próximos al destino. Expansion decide la ruta y la cobertura. Los informes distinguen destinos de edificio, muestras bajo techo y uso de cobertura.
 
-**Botín IA ligero**. Cada IA puede recibir como máximo tres objetos adicionales sin mochila extra. Se sortean suministros de comida, agua, taller, salud o campo. Un 25 % de las tiradas de munición intenta colocar entre 8 y 18 cartuchos sueltos de .45 ACP, un 50 % intenta una reserva compatible y el resto no añade munición. El espacio, el consumo y los daños condicionan el botín recuperable.
+**Botín IA ligero**. El suplemento elige entre 66 suministros y evita repetir los últimos 12 colocados en el servidor. Hay fruta, carne ahumada, Brisket Spread, comida para perros, alcohol, desinfectante y hasta un bate de béisbol. El máximo sigue siendo tres extras por IA. La exclusión de repeticiones no afecta al equipo original de Expansion ni a la munición.
+
+**Munición**. El 70 % de las tiradas intenta una reserva compatible con el arma de la IA. Un 25 % busca munición suelta entre 13 tipos con igual peso, incluido el .45 ACP. Si falla la reserva compatible se intenta la suelta. El 5 % restante no añade munición. Las reservas llevan del 50 al 100 % de su capacidad. El espacio, el consumo y los daños condicionan lo que se recupera.
+
+**Informes**. El selector muestra la hora de inicio y fin, también para los informes anteriores que incluyen duración. Los informes recuperados sin cierre conocido lo indican. Los nombres de archivo conservan la hora de inicio. El nuevo informe cuenta cartuchos y tipos de suministros añadidos.
 
 ## Lobo Solitario y accesos rápidos
 
-[Descargar la distribución](entregas/MongeCo-op-1.15-ES.zip) · [Alex como anfitrión](MongeCo-op/Ejemplos/Alex-CQC.json) · [Dúo con Claux](MongeCo-op/Ejemplos/Duo-CQC.json) · [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt)
+[Descargar la distribución](entregas/MongeCo-op-1.16-ES.zip) · [Alex como anfitrión](MongeCo-op/Ejemplos/Alex-CQC.json) · [Dúo con Claux](MongeCo-op/Ejemplos/Duo-CQC.json) · [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt)
 
 VSD, DMR y CQC equipan mochila de asalto verde, casco táctico, masilla epoxi y una pila de 9 V suelta además de las montadas. CQC combina AUR AX con ATOG 6×48 y silenciador (60 montadas y dos reservas de 30) y USG-45 con Combat Sights, pila y silenciador (25 montadas y dos reservas de 25). Lleva 40 cartuchos sueltos de 5,56 y 50 de .45. Comprueba las recámaras.
 
@@ -133,7 +137,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.15](entregas/MongeCo-op-1.15-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.16](entregas/MongeCo-op-1.16-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -159,9 +163,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.15 ES](entregas/MongeCo-op-1.15-ES.zip)
+**Paquete actual** · [MongeCo-op 1.16 ES](entregas/MongeCo-op-1.16-ES.zip)
 
-Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normalizando los finales de línea de Windows. Desde una extracción limpia se superaron 52 pruebas de regresión y 4 de aislamiento con Python 3.12 sin abrir ventanas. Se omitieron las 12 gráficas. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `06357edf49d50a97cdc615057c20ff5fd78415db5e863a738ec972468656ab4e`.
+Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normalizando los finales de línea de Windows. Desde una extracción limpia se superaron 55 pruebas de regresión y 4 de aislamiento con Python 3.12 sin abrir ventanas. Se omitieron las 12 gráficas. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `527985923753fc46d9947eb4fefc20f7dac73057940891a41243420fce6d2810`.
 
 ### Preparar una entrega
 
@@ -169,7 +173,7 @@ Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normali
 2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
 
 ```powershell
-$version = '1.15.1'
+$version = '1.16.1'
 $zip = "entregas/MongeCo-op-$version-ES.zip"
 if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
 git archive --format=zip --output=$zip HEAD -- MongeCo-op/
