@@ -2,9 +2,11 @@
 
 Panel en español para preparar y administrar una partida privada de DayZ con Expansion AI en Chernarus o Livonia. Permite simular ajustes en **Desarrollo** y aplicarlos desde el PC anfitrión en **Producción**.
 
-**[Descargar MongeCo-op 1.20 ES](entregas/MongeCo-op-1.20-ES.zip)** · [Cambios y pruebas](MongeCo-op/AUDITORIA.md) · [Versiones anteriores](entregas/)
+**[Descargar MongeCo-op 1.21.1 ES](entregas/MongeCo-op-1.21.1-ES.zip)** · [Cambios y pruebas](MongeCo-op/AUDITORIA.md) · [Versiones anteriores](entregas/)
 
-ZIP verificado desde una extracción limpia. Sus 50 archivos coinciden con Git y pasaron la comprobación de CRC. SHA-256 `0c0b7625df4c1b845aa69bfdfc52c959a324aa8d0cb56dbf6a8075831f0224e0`.
+ZIP verificado por CRC. Sus 53 archivos coinciden con el contenido del repositorio. SHA-256 `6ee1de6df1e708b1e2ae4ec3159470e09e46054fca2c43e45b10b0ac2ece97bd`.
+
+La 1.21.1 corrige el error de validación de la ranura de cinturón (`Hips`). Claux Survival Hunter incluye dos latas de beicon y una cantimplora llena para las nuevas vidas.
 
 ## Empezar
 

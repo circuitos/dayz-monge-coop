@@ -12,7 +12,8 @@ from motor import equipo as e
 CE=Path(sys.argv.pop(1)).resolve()
 class Pruebas(unittest.TestCase):
     def setUp(self):
-        tmp=tempfile.TemporaryDirectory(dir=ROOT)
+        # Mantiene cortas las rutas temporales en Windows al copiar la misión CE.
+        tmp=tempfile.TemporaryDirectory(dir=tempfile.gettempdir())
         self.addCleanup(tmp.cleanup)
         root=Path(tmp.name)/'Program Files (x86)'/'Steam'/'steamapps'/'common'/'DayZServer'
         root.mkdir(parents=True)
@@ -328,7 +329,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual((a.m/f).read_bytes(),(CE/f).read_bytes())
 
     def test_lobos_114(self):
-        import jugadores as j, re
+        import jugadores as j
         for g in (j.DMR,j.VSD,j.CQC):
             lineas=j.lineas(dict(gear=g,custom={}))
             codigo='\n'.join(lineas)
@@ -337,7 +338,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(lineas.count('MongeCrear(player, "Battery9V");'),1)
             self.assertNotIn('HuntingBag',codigo)
             self.assertNotIn('BeanieHat_Green',codigo)
-            clases=set(re.findall(r'"([A-Za-z0-9_]+)"',codigo))-{'Vest','Back'}
+            clases=j.clases_equipo(dict(gear=g,custom={}))
             for destino in (CE,CE.parent/'dayzOffline.enoch'):
                 if (destino/'db/types.xml').is_file():
                     self.assertFalse(clases-set(e.catalog(destino)))
@@ -762,7 +763,7 @@ class Pruebas(unittest.TestCase):
         self.assertGreater(min(math.dist(a,b) for a,b in itertools.combinations(puntos,2)),400)
         for r in filas:
             normal=conducta.modelo(r['conducta']['rol'])
-            for k in ('precisionMin','precisionMax'): self.assertGreater(r[k],normal[k])
+            for k in ('precisionMin','precisionMax'): self.assertEqual(r[k],normal[k])
             self.assertLessEqual(r['conducta']['NoiseInvestigationDistanceLimit'],170)
             self.assertEqual(r['conducta']['DamageMultiplier'],1)
             if r['faccion'] in ('Mercenaries','Raiders'):
@@ -935,7 +936,7 @@ class Pruebas(unittest.TestCase):
         for uid in ids.values(): self.assertNotIn(uid,perfil.read_text('utf8'))
 
     def test_claux_ak(self):
-        import jugadores as j, perfiles as pf, simulador, re
+        import jugadores as j, perfiles as pf, simulador
         d=pf.importar(pf.BASE/'Ejemplos/Duo-AK.json')
         anterior=pf.importar(pf.BASE/'Ejemplos/Duo-CQC.json')
         self.assertEqual(anterior['jugadores']['Anfitrión']['gear'],j.CLAUX)
@@ -966,8 +967,7 @@ class Pruebas(unittest.TestCase):
             self.assertNotIn('"'+clase+'"',codigo)
         livonia=CE.parent/'dayzOffline.enoch'
         if (livonia/'db/types.xml').is_file():
-            kit=' '.join(j.lineas(d['jugadores']['Anfitrión']))
-            clases=set(re.findall(r'"([A-Za-z0-9_]+)"',kit))-{'Vest','Back'}
+            clases=j.clases_equipo(d['jugadores']['Anfitrión'])
             self.assertFalse(clases-set(e.catalog(livonia)))
         perfil=a.s/'ak.json'
         pf.exportar(perfil,a.settings())

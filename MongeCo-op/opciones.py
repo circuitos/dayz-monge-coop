@@ -117,6 +117,10 @@ def editor(parent,rows,aceptar,mapa=None):
                 ajustes.clear()
             aviso.set(ajustes.get('rol','Plantilla'))
             campos['kit'].set(pf.FACCIONES[fac][1])
+            if not ajustes:
+                fila_base=pf.fila(fac)
+                for k in ('precisionMin','precisionMax'):
+                    campos[k].set(fila_base[k])
             if fijo:
                 for k,v in dict(min=1,max=1,ruta='ROAMING',saqueo='DEFAULT').items():
                     campos[k].set(v)

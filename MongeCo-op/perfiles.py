@@ -11,7 +11,7 @@ import conducta as ia19
 
 BASE = Path(__file__).resolve().parent
 BIB = BASE/'Configuraciones'
-LEVELS = {'Exploración':(2,1,1,.20),'Equilibrado':(3,3,2,.32),'Intenso':(4,3,3,.44)}
+LEVELS = {'Exploración':(2,1,1),'Equilibrado':(3,3,2),'Intenso':(4,3,3)}
 ACTIVO='Chernarus Activo'
 PERIMETRO='Perímetro de Guerra'
 CONTROL='Perímetro de Guerra · 28'
@@ -117,6 +117,8 @@ FACCIONES = {'Civilian':('Civiles','SurvivorLoadout'), 'Raiders':('Bandidos','Ba
              'West':('Militares','WestLoadout'), 'East':('Este','EastLoadout'),
              'Guards':('Guardias','PoliceLoadout'), 'Mercenaries':('Mercenarios','WestLoadout'),
              SNIPER_ROLE:('Francotirador',SNIPER_LOADOUT)}
+ROL_BASE = {'Civilian':'Civil', 'Raiders':'Bandido solitario', 'West':'Militar', 'East':'Militar',
+            'Guards':'Guardia', 'Mercenaries':'Mercenario', SNIPER_ROLE:'Francotirador'}
 KITS = sorted({v[1] for v in FACCIONES.values()} | {interior.KIT})
 RUTAS = {'ROAMING':'Errante','ROAMING_LOCAL':'Recorrido local'}
 LIMITES = {'grupos':(1,100),'min':(1,20),'max':(1,20),'prob':(1,100),'precisionMin':(0,100),
@@ -133,14 +135,15 @@ def exigir(ok,msg):
         raise ValueError(msg)
 
 
-def fila(fac,grupos=1,precision=32):
+def fila(fac,grupos=1):
     local = fac in ('West','East')
+    precisionMin,precisionMax=ia19.ROLES[ROL_BASE[fac]][:2]
     row=dict(faccion=fac,kit=FACCIONES[fac][1],ruta='ROAMING_LOCAL' if local else 'ROAMING',
                 saqueo='DEFAULT' if local else 'ALL',grupos=grupos,min=1,max=2 if fac=='Civilian' else 3,
-                prob=80,precisionMin=8,precisionMax=precision,desde=350,hasta=2000,retirada=3000,
+                prob=80,precisionMin=precisionMin,precisionMax=precisionMax,desde=350,hasta=2000,retirada=3000,
                 reaparicion=RAPIDO,espera=RAPIDO)
     if fac==SNIPER_ROLE:
-        row.update(min=1,max=1,prob=40,precisionMin=15,precisionMax=30,saqueo='DEFAULT',reaparicion=180)
+        row.update(min=1,max=1,prob=40,saqueo='DEFAULT',reaparicion=180)
     return row
 
 
@@ -159,8 +162,7 @@ def filas(level,ia=None,mapa=None):
         return filas(LIBRE,densa() if level==DENSA else activo() if level==ACTIVO else ia19.vivo(fila),mapa)
     if level in LEVELS:
         exigir(ia is None,'Selecciona A medida para modificar las patrullas.')
-        a,b,c,p=LEVELS[level]
-        return [fila(f,g,round(p*100)) for f,g in zip(('Civilian','Raiders','West'),(a,b,c))]
+        return [fila(f,g) for f,g in zip(('Civilian','Raiders','West'),LEVELS[level])]
     exigir(level==LIBRE and isinstance(ia,list) and len(ia)<=100,'Perfil de IA incorrecto (máximo 100 filas).')
     for i,r in enumerate(ia,1):
         err='Patrulla '+str(i)+' · '
@@ -243,7 +245,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14','MongeCo-op/1.17','MongeCo-op/1.18','MongeCo-op/1.20'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14','MongeCo-op/1.17','MongeCo-op/1.18','MongeCo-op/1.20','MongeCo-op/1.21'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -270,6 +272,8 @@ def exportar(path,datos):
         version='MongeCo-op/1.18'
     if 'horaInicio' in d or d['level']==LATENTE or any('recargaInfectados' in r or r['kit']==interior.KIT for r in d.get('ia') or []):
         version='MongeCo-op/1.20'
+    if any(v['gear']==jugadores.SURVIVAL_HUNTER for v in d.get('jugadores',{}).values()):
+        version='MongeCo-op/1.21'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:

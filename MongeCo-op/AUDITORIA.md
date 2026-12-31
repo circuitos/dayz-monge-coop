@@ -1,3 +1,32 @@
+# MongeCo-op 1.21.1 · Cinturón y provisiones de Claux Survival Hunter
+
+La versión 1.21 rechazaba el kit al aplicar con «Clases fuera de types.xml para el equipo por jugador · Hips». El validador trataba el nombre de la ranura como una clase. La corrección excluye solo los argumentos de FindAttachmentBySlotName. Sigue comprobando MilitaryBelt, sus accesorios, armas, munición y objetos personalizados. No hace falta editar types.xml. Se conserva el formato de perfiles 1.21.
+
+El kit pide dos TacticalBaconCan en lugar de atún y judías y mantiene la leche en polvo. Intenta colocar una cantimplora en el cinturón y, si falla, en el inventario. Reutiliza el llenado y la comprobación de agua limpia de Lobo Solitario.
+
+Se reprodujo el error anterior en Chernarus y Livonia. Con la corrección, la generación de misión en memoria con Hunter y VSD pasa la validación en ambos catálogos. Se verificaron las dos latas y las instrucciones de llenado. Una clase inexistente sigue siendo rechazada, incluso si se llama Hips. Quedan pendientes el inventario en una vida nueva y la comprobación de los huecos en DayZ.
+
+# MongeCo-op 1.21 · Kit, puntería y neutralidad de Raiders
+
+## Cambios sobre 1.20
+
+- Añadido **Claux Survival Hunter** como conjunto por jugador para personajes nuevos: Mosin 91/30 con mira PU y depósito interno lleno; BK-43 cargada; revólver .357 cargado; munición suelta de Mosin, perdigones, slugs y .357; Press Vest azul, ropa de caza de verano, botas marrones, mochila Hunter, cinturón con funda, vaina y cantimplora; GPS con pila, brújula, vendas, medicación, vitaminas, herramientas, anzuelo, cuerda y alimentos. Las cuentas SteamID siguen fuera de los JSON exportados.
+- Puntería base por rol: civiles 30–40; supervivientes y bandidos 40–60; mercenarios, militares, guardias y escoltas 50–70; francotiradores 50–75. También se revisaron las filas explícitas del perfil Amenaza latente para que no mantuvieran los rangos bajos de 1.20. Son rangos de la configuración de Expansion, no porcentajes de acierto.
+- Raiders de Expansion no tenía la conducta solicitada. Se añadió un complemento de servidor que intercepta la evaluación de enemigo entre eAI y trata como neutrales las relaciones donde participa Raiders. Las llamadas jugador–IA continúan delegándose a Expansion, por lo que Raiders mantiene hostilidad contra jugadores. Se filtran además los ruidos cuyo origen sea una IA para que no reabran el combate entre facciones. El complemento va en `-serverMod`, separado de los cuatro mods públicos; no altera archivos de Expansion y no debe instalarse en los clientes.
+- El panel empaqueta el PBO desde los dos fuentes versionados al arrancar y conserva una copia fechada si cambia el PBO. La carga se configura solamente al arrancar desde el panel.
+
+## Verificación y límites
+
+- `pruebas_modos.py`: 10 pruebas, 6 correctas y 4 omitidas por requerir interfaz. Incluye las clases del kit, rangos por rol y estructura/checksum del PBO.
+- `pruebas.py` con la misión oficial dayzOffline.chernarusplus: 69 pruebas, 60 correctas y 9 omitidas por requerir interfaz.
+- En una instalación temporal de DayZ Server 1.30 con CF, Dabs, Expansion Core y Expansion AI se cargó el PBO server-only y se registró la carga de los módulos de script World, Game y 4_World sin errores `SCRIPT (E)`. Esta comprobación acredita carga y compilación del script, no que la conducta de combate funcione como se pretende.
+- Falta una prueba de encuentro real entre Raiders y humanos, y Raiders y cada facción IA. Hasta hacerla, la neutralidad en combate queda pendiente. Tampoco se validó todavía la creación del inventario del kit dentro de una partida.
+- El kit y la puntería se aplican a vidas nuevas. No reemplazan el equipo ni la posición de personajes persistentes. Para validar el inventario hay que observar una vida nueva en un entorno de prueba sin forzar muertes.
+
+## Fuente de compatibilidad
+
+La firma de `eAIBase.PlayerIsEnemy` y la ruta de ruido se contrastaron con el código público de [DayZ Expansion AI, revisión 1.9.88](https://github.com/salutesh/DayZ-Expansion-Scripts/tree/bd99afcf566ccef2cc3cf78682ae21ee04eac72a/DayZExpansion/AI/Scripts/4_World/DayZExpansion_AI/Entities/AI). La documentación de [estructura de mods DayZ](https://community.bistudio.com/wiki/DayZ%3AModding_Structure) describe `CfgMods`, PBO y el parámetro de carga. La carga y compilación de scripts se probó en un servidor temporal; el combate real sigue pendiente.
+
 # MongeCo-op 1.20 · Amenaza latente y hora de arranque
 
 ## Distribuir las patrullas

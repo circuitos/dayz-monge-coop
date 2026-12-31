@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import equipo
 
-VERSION='1.20'
+VERSION='1.21.1'
 PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
 COMUN='Usar equipo común'
 DMR='Alex Lobo Solitario · DMR'
@@ -23,12 +23,16 @@ COMIDA='Honey ZagorkyChocolate ZagorkyPeanuts SodaCan_Kvass'
 UTILES='WeaponCleaningKit LeatherSewingKit DuctTape HuntingKnife BandageDressing TetracyclineAntibiotics Epinephrine Epinephrine PetrolLighter ChernarusMap Compass'
 CLAUX='Black Ops Claux'
 CLAUX_AK='Black Ops Claux · AK'
+SURVIVAL_HUNTER='Claux Survival Hunter'
 BLACK_OPS=(CLAUX,CLAUX_AK)
 NEGRO=dict(Body='TacticalShirt_Black',Legs='CargoPants_Black',Feet='CombatBoots_Black',
            Back='AssaultBag_Black',Headgear='BallisticHelmet_Black',Gloves='TacticalGloves_Black',
            Mask='BalaclavaMask_Black',Vest='PlateCarrierVest_Black')
 NEGRO_LIGERO=dict(NEGRO,Feet='HikingBootsLow_Black',Gloves='',Mask='Bandana_Blackpattern')
-OPCIONES=[COMUN,*equipo.SETS,*BLACK_OPS,VSD,DMR,CQC,equipo.CUSTOM]
+ROPA_CAZADOR=dict(Body='HuntingJacket_Summer',Legs='HunterPants_Summer',Feet='WorkingBoots_Brown',
+                  Back='HuntingBag',Headgear='BoonieHat_Olive',Gloves='LeatherGloves_Brown',
+                  Vest='PressVest_Blue',Hips='MilitaryBelt')
+OPCIONES=[COMUN,*equipo.SETS,*BLACK_OPS,SURVIVAL_HUNTER,VSD,DMR,CQC,equipo.CUSTOM]
 
 
 def validar(plazas,ids=None):
@@ -56,6 +60,12 @@ def validar(plazas,ids=None):
 
 def descripcion(d):
     g=d['gear']
+    if g==SURVIVAL_HUNTER:
+        return (f'{g} · Mosin 91/30 con mira PU y cinco cartuchos internos, más 20 sueltos. BK-43 con dos cartuchos '
+                'cargados, diez perdigones y diez balas de reserva. Revólver .357 con seis cargados y doce sueltos. '
+                'Dos latas de beicon, leche en polvo y cantimplora llena de agua limpia. Cinturón con funda y vaina, '
+                'chaleco Press azul, ropa de caza de verano, botas de trabajo y mochila Hunter. GPS con pila, brújula, '
+                'vendas, tetraciclina, purificación, vitaminas, cuchillo, hacha, mechero, anzuelo y cuerda.')
     if g==CLAUX_AK:
         return (f'{g} · KA-74 con miras abiertas y tres cargadores de 45 (uno montado y dos de reserva). '
                 'Mosin 91/30 cargado con mira PU y dos cajas de 20 cartuchos de 7,62 × 54 mm. '
@@ -111,7 +121,7 @@ def editor(parent,barra,editar,mission=None,ids=None):
             ver()
             top.after_idle(top.grab_set)
         def abrir():
-            if nombre.get() in LOBOS or nombre.get() in BLACK_OPS:
+            if nombre.get() in LOBOS or nombre.get() in BLACK_OPS or nombre.get()==SURVIVAL_HUNTER:
                 ver()
                 messagebox.showinfo('Conjunto especial','El conjunto usa accesorios anidados y cantidades exactas. Elige Personalizado para crear otro equipo desde cero.',parent=top)
                 return
@@ -185,6 +195,26 @@ AYUDAS=r'''
 '''
 
 
+def cantimplora_llena(contenedor, metodo):
+    return [
+        'ItemBase agua;',
+        f'if ({contenedor}) agua = ItemBase.Cast({contenedor}.GetInventory().{metodo}("Canteen"));',
+        'if (!agua) agua = ItemBase.Cast(MongeCrear(player, "Canteen"));',
+        'if (agua)',
+        '{',
+        '    agua.SetHealth01("", "", 1.0);',
+        '    agua.SetLiquidType(LIQUID_WATER);',
+        '    agua.SetQuantityMax();',
+        '    agua.RemoveAllAgents();',
+        '    if (agua.GetLiquidType() != LIQUID_WATER || agua.GetQuantity() != agua.GetQuantityMax() || agua.GetAgents() != 0 || agua.GetHealth01() < 1.0)',
+        '    {',
+        '        Print("[MongeEquipo] Agua no verificada. Se retira la cantimplora.");',
+        '        GetGame().ObjectDelete(agua);',
+        '    }',
+        '    else Print("[MongeEquipo] Canteen llena y sin agentes.");',
+        '}']
+
+
 def lineas(d):
     g=d['gear']
     if g==equipo.VANILLA:
@@ -192,6 +222,8 @@ def lineas(d):
     out=['player.RemoveAllItems();','EntityAI pieza;']
     if g in BLACK_OPS:
         campos=NEGRO_LIGERO if g==CLAUX_AK else NEGRO
+    elif g==SURVIVAL_HUNTER:
+        campos=ROPA_CAZADOR
     elif g in LOBOS:
         campos=ROPA
     else:
@@ -253,6 +285,45 @@ def lineas(d):
         for x in ('Compass BandageDressing BandageDressing '
                   'TetracyclineAntibiotics PurificationTablets VitaminBottle PetrolLighter TunaCan TunaCan Zagorky').split():
             out.append(f'MongeCrear(player, "{x}");')
+    elif g==SURVIVAL_HUNTER:
+        out.extend(['EntityAI cinturon = player.FindAttachmentBySlotName("Hips");',
+            'EntityAI funda = MongeCrear(cinturon, "PlateCarrierHolster_Green", true);',
+            'EntityAI vaina = MongeCrear(cinturon, "NylonKnifeSheath", true);',
+            'if (!MongeCrear(vaina, "HuntingKnife", true)) MongeCrear(player, "HuntingKnife");',
+            *cantimplora_llena('cinturon','CreateAttachment'),
+            'MongeCrear(player, "TacticalBaconCan");',
+            'MongeCrear(player, "TacticalBaconCan");',
+            'pieza = MongeCrear(player, "Mosin9130", true);',
+            'MongeCrear(pieza, "PUScopeOptic", true);',
+            'Weapon_Base mosin = Weapon_Base.Cast(pieza);',
+            'if (!mosin || !mosin.FillInnerMagazine("Ammo_762x54", 0))',
+            '    Print("[MongeEquipo] No se pudo cargar el Mosin");',
+            'pieza = MongeCrear(player, "Izh43Shotgun", true);',
+            'Weapon_Base escopeta = Weapon_Base.Cast(pieza);',
+            'if (!escopeta || !escopeta.FillChamber("Ammo_12gaPellets"))',
+            '    Print("[MongeEquipo] No se pudo cargar la BK-43");',
+            'pieza = MongeCrear(funda, "Magnum", true);',
+            'if (!pieza) pieza = MongeCrear(player, "Magnum");',
+            'Weapon_Base revolver = Weapon_Base.Cast(pieza);',
+            'if (!revolver || !revolver.FillChamber("Ammo_357"))',
+            '    Print("[MongeEquipo] No se pudo cargar el revólver");',
+            'MongeCrear(player, "Ammo_762x54", false, 20);',
+            'MongeCrear(player, "Ammo_12gaPellets", false, 10);',
+            'MongeCrear(player, "Ammo_12gaSlug", false, 10);',
+            'MongeCrear(player, "Ammo_357", false, 12);',
+            'pieza = MongeCrear(player, "GPSReceiver");',
+            'MongeCrear(pieza, "Battery9V", true);',
+            'MongeCrear(player, "Compass");',
+            'MongeCrear(player, "BandageDressing");',
+            'MongeCrear(player, "BandageDressing");',
+            'MongeCrear(player, "TetracyclineAntibiotics");',
+            'MongeCrear(player, "PurificationTablets");',
+            'MongeCrear(player, "VitaminBottle");',
+            'MongeCrear(player, "Hatchet");',
+            'MongeCrear(player, "PetrolLighter");',
+            'MongeCrear(player, "Hook");',
+            'MongeCrear(player, "Rope");',
+            'MongeCrear(player, "PowderedMilk");'])
     elif g in LOBOS:
         arma,optica,mag,ammo=LOBOS[g]
         out.extend(['EntityAI chaleco = player.FindAttachmentBySlotName("Vest");',
@@ -295,28 +366,20 @@ def lineas(d):
         for x in [*UTILES.split(),'ImprovisedSuppressor']:
             out.append(f'MongeCrear(player, "{x}");')
         # Comprobar los huecos reales tras colocar todo el equipo original.
-        out.extend([
-            'EntityAI bolsa = player.FindAttachmentBySlotName("Back");',
-            'ItemBase agua;',
-            'if (bolsa) agua = ItemBase.Cast(bolsa.GetInventory().CreateInInventory("Canteen"));',
-            'if (!agua) agua = ItemBase.Cast(MongeCrear(player, "Canteen"));',
-            'if (agua)',
-            '{',
-            '    agua.SetHealth01("", "", 1.0);',
-            '    agua.SetLiquidType(LIQUID_WATER);',
-            '    agua.SetQuantityMax();',
-            '    agua.RemoveAllAgents();',
-            '    if (agua.GetLiquidType() != LIQUID_WATER || agua.GetQuantity() != agua.GetQuantityMax() || agua.GetAgents() != 0 || agua.GetHealth01() < 1.0)',
-            '    {',
-            '        Print("[MongeEquipo] Agua no verificada. Se retira la cantimplora.");',
-            '        GetGame().ObjectDelete(agua);',
-            '    }',
-            '    else Print("[MongeEquipo] Canteen llena y sin agentes.");',
-            '}'])
+        out.append('EntityAI bolsa = player.FindAttachmentBySlotName("Back");')
+        out.extend(cantimplora_llena('bolsa','CreateInInventory'))
     else:
         for x in campos.get('Cargo','').split():
             out.append(f'MongeCrear(player, "{x}");')
     return out
+
+
+def clases_equipo(kit):
+    # Una ranura identifica dónde buscar el objeto. Solo se omite en esa llamada,
+    # de modo que el mismo nombre usado como objeto se sigue validando.
+    codigo='\n'.join(lineas(kit))
+    codigo=re.sub(r'\bFindAttachmentBySlotName\s*\(\s*"[A-Za-z0-9_]+"\s*\)', '', codigo)
+    return set(re.findall(r'"([A-Za-z0-9_]+)"',codigo))
 
 
 def generar(base,plazas,ids,comun):
@@ -378,8 +441,7 @@ def cambios(a,plazas,ids,comun,botin=False,patrullas=False):
     if plazas:
         catalogo=set(equipo.catalog(a.m))
         for kit in [*plazas.values(),comun]:
-            clases=set(re.findall(r'"([A-Za-z0-9_]+)"',' '.join(lineas(kit))))-{'Vest','Back'}
-            faltan=clases-catalogo
+            faltan=clases_equipo(kit)-catalogo
             if faltan:
                 raise ValueError('Clases fuera de types.xml para el equipo por jugador · '+', '.join(sorted(faltan)))
     nuevo=inicio.integrar(generar(base,plazas,ids,comun),comun.get('inicio'),mapa)
