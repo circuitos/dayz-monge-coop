@@ -1,4 +1,4 @@
-# MongeCo-op 1.17
+# MongeCo-op 1.18
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
@@ -8,13 +8,13 @@ Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las prueb
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
 
-## Black Ops Claux · AK · 1.17
+## Black Ops Claux · AK y Mosin · 1.18
 
-[Descargar ZIP completo 1.17](entregas/MongeCo-op-1.17-ES.zip) · [Dúo con AK y CQC](MongeCo-op/Ejemplos/Duo-AK.json) · [Pruebas del apartado P](MongeCo-op/PRIMERO-LUNA.txt)
+[Descargar ZIP completo 1.18](entregas/MongeCo-op-1.18-ES.zip) · [Dúo con AK y CQC](MongeCo-op/Ejemplos/Duo-AK.json) · [Protocolo de instalación y pruebas](MongeCo-op/PRIMERO-LUNA.txt)
 
-En **Por jugador…** elige **Black Ops Claux · AK**. El KA-74 lleva silenciador, mira PSO-1 con pila y tres cargadores de 45 cartuchos, uno montado y dos de reserva. Se mantienen el MP5-K y el equipo negro. **Black Ops Claux** conserva la Tundra.
+El kit Black Ops Claux · AK lleva un KA-74 con miras abiertas y tres cargadores de 45, un Mosin 91/30 cargado con mira PU, dos cajas de 20 cartuchos de 7,62 × 54 mm y una lata de beicon. Conserva la camisa, el portaplacas y los suministros. Lleva pañuelo negro, calzado de senderismo bajo negro y guantes en la mochila. Black Ops Claux conserva la Tundra y el MP5-K.
 
-Prueba **Duo-AK.json** en Desarrollo. Asigna AK al anfitrión y CQC al primer invitado. Para conservar una partida, con el servidor parado pulsa **Comprobar**, exporta el perfil y cambia solo la plaza de Claux. Revisa los cambios y aplica con copia. El equipo se entrega en la siguiente vida nueva. No hace falta borrar la partida.
+Con el servidor parado, aplica con copia para actualizar el equipo de la partida existente. El inventario nuevo se entrega al nacer en la próxima vida.
 
 ## Botín variado e informes · 1.16
 
@@ -171,9 +171,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.17 ES](entregas/MongeCo-op-1.17-ES.zip)
+**Paquete actual** · [MongeCo-op 1.18 ES](entregas/MongeCo-op-1.18-ES.zip)
 
-Se verificó el CRC de los 47 archivos y su coincidencia exacta con Git. Desde una extracción limpia pasaron 60 pruebas sin ventanas y, al activar la interfaz, las 72 pruebas (65 de regresión y 7 de aislamiento). Se usaron Python 3.12 y Central Economy 7d5a029 con Chernarus y Livonia. En Linux el lanzador de aislamiento define `os.startfile` para que la prueba pueda bloquearlo. Quedan pendientes la compilación de Enforce y la comprobación en el servidor real. SHA-256 del ZIP `8ed4ee4b98fe6b567e548c01e5f004a7ec37e197b1977eae22880f4fc0181daf`.
+Desde una extracción limpia se verificaron los 47 archivos contra Git, con los finales de línea de Windows, y su CRC. Pasaron 60 pruebas sin ventanas con Python 3.15 y los catálogos de Chernarus y Livonia. Las 12 pruebas de interfaz y la comprobación en juego quedan pendientes. SHA-256 del ZIP `aeb031471f8ed06cbe071b94b65e201ff30e94d1da8396c78f2c06cfb3c16e08`.
 
 ### Preparar una entrega
 

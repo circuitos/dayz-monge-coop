@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import equipo
 
-VERSION='1.17'
+VERSION='1.18'
 PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
 COMUN='Usar equipo común'
 DMR='Alex Lobo Solitario · DMR'
@@ -27,6 +27,7 @@ BLACK_OPS=(CLAUX,CLAUX_AK)
 NEGRO=dict(Body='TacticalShirt_Black',Legs='CargoPants_Black',Feet='CombatBoots_Black',
            Back='AssaultBag_Black',Headgear='BallisticHelmet_Black',Gloves='TacticalGloves_Black',
            Mask='BalaclavaMask_Black',Vest='PlateCarrierVest_Black')
+NEGRO_LIGERO=dict(NEGRO,Feet='HikingBootsLow_Black',Gloves='',Mask='Bandana_Blackpattern')
 OPCIONES=[COMUN,*equipo.SETS,*BLACK_OPS,VSD,DMR,CQC,equipo.CUSTOM]
 
 
@@ -55,10 +56,13 @@ def validar(plazas,ids=None):
 
 def descripcion(d):
     g=d['gear']
-    if g in BLACK_OPS:
-        larga=('KA-74 con silenciador, mira PSO-1 con pila y tres cargadores de 45 (uno montado y dos de reserva)'
-               if g==CLAUX_AK else 'Tundra con mira de caza')
-        return (f'{g} · MP5-K con silenciador y tres cargadores de 30, {larga}, '
+    if g==CLAUX_AK:
+        return (f'{g} · KA-74 con miras abiertas y tres cargadores de 45 (uno montado y dos de reserva). '
+                'Mosin 91/30 cargado con mira PU y dos cajas de 20 cartuchos de 7,62 × 54 mm. '
+                'Portaplacas, ropa negra, pañuelo, calzado de senderismo ligero y guantes de reserva. '
+                'Mochila de asalto, GPS, telémetro, brújula, agua, comida, beicon y medicinas.')
+    if g==CLAUX:
+        return (f'{g} · MP5-K con silenciador y tres cargadores de 30, Tundra con mira de caza, '
                 'portaplacas y ropa negra, mochila de asalto, GPS, telémetro, brújula, agua, comida y medicinas.')
     if g==CQC:
         return ('Alex Lobo Solitario · CQC · AUR AX con ATOG 6×48, 60 montadas y dos reservas de 30. '
@@ -186,7 +190,12 @@ def lineas(d):
     if g==equipo.VANILLA:
         return []
     out=['player.RemoveAllItems();','EntityAI pieza;']
-    campos=NEGRO if g in BLACK_OPS else ROPA if g in LOBOS else d['custom'] if g==equipo.CUSTOM else equipo.SETS[g]
+    if g in BLACK_OPS:
+        campos=NEGRO_LIGERO if g==CLAUX_AK else NEGRO
+    elif g in LOBOS:
+        campos=ROPA
+    else:
+        campos=d['custom'] if g==equipo.CUSTOM else equipo.SETS[g]
     for k in equipo.SLOTS:
         if k=='Cargo' or not campos.get(k,'').strip():
             continue
@@ -198,24 +207,26 @@ def lineas(d):
         out.extend(['EntityAI chaleco = player.FindAttachmentBySlotName("Vest");',
             'EntityAI bolsillos = MongeCrear(chaleco, "PlateCarrierPouches_Black", true);',
             'MongeCrear(chaleco, "PlateCarrierHolster_Black", true);',
-            'if (!MongeCrear(bolsillos, "HuntingKnife")) MongeCrear(player, "HuntingKnife");',
-            'pieza = MongeCrear(player, "MP5K", true);',
-            'MongeCrear(pieza, "MP5_PlasticHndgrd", true);',
-            'MongeCrear(pieza, "MP5k_StockBttstck", true);',
-            'MongeCrear(pieza, "PistolSuppressor", true);',
-            'MongeCargar(pieza, "Mag_MP5_30Rnd");'])
+            'if (!MongeCrear(bolsillos, "HuntingKnife")) MongeCrear(player, "HuntingKnife");'])
         if g==CLAUX_AK:
             out.extend(['pieza = MongeCrear(player, "AK74", true);',
                 'MongeCrear(pieza, "AK74_WoodBttstck", true);',
                 'MongeCrear(pieza, "AK74_Hndgrd", true);',
-                'MongeCrear(pieza, "AK_Suppressor", true);',
-                'EntityAI mira = MongeCrear(pieza, "PSO1Optic", true);',
-                'if (mira) MongeCrear(mira, "Battery9V", true);',
                 'MongeCargar(pieza, "Mag_AK74_45Rnd");',
                 'MongeCrear(player, "Mag_AK74_45Rnd");',
-                'MongeCrear(player, "Mag_AK74_45Rnd");'])
+                'MongeCrear(player, "Mag_AK74_45Rnd");',
+                'pieza = MongeCrear(player, "Mosin9130", true);',
+                'MongeCrear(pieza, "PUScopeOptic", true);',
+                'Weapon_Base mosin = Weapon_Base.Cast(pieza);',
+                'if (!mosin || !mosin.SpawnAmmo("Ammo_762x54", WeaponWithAmmoFlags.CHAMBER | WeaponWithAmmoFlags.MAX_CAPACITY_MAG))',
+                '    Print("[MongeEquipo] No se pudo cargar el Mosin");'])
         else:
-            out.extend(['pieza = MongeCrear(player, "Winchester70", true);',
+            out.extend(['pieza = MongeCrear(player, "MP5K", true);',
+                'MongeCrear(pieza, "MP5_PlasticHndgrd", true);',
+                'MongeCrear(pieza, "MP5k_StockBttstck", true);',
+                'MongeCrear(pieza, "PistolSuppressor", true);',
+                'MongeCargar(pieza, "Mag_MP5_30Rnd");',
+                'pieza = MongeCrear(player, "Winchester70", true);',
                 'MongeCrear(pieza, "HuntingOptic", true);',
                 'Weapon_Base tundra = Weapon_Base.Cast(pieza);',
                 'if (!tundra || !tundra.SpawnAmmo("", 0))',
@@ -227,12 +238,19 @@ def lineas(d):
             'if (!pieza) pieza = MongeCrear(player, "Rangefinder");',
             'MongeCrear(pieza, "Battery9V", true);',
             'pieza = MongeCrear(player, "GPSReceiver");',
-            'MongeCrear(pieza, "Battery9V", true);',
-            'MongeCrear(player, "Ammo_9x19", false, 15);',
-            'MongeCrear(player, "Ammo_9x19", false, 15);'])
+            'MongeCrear(pieza, "Battery9V", true);'])
         if g==CLAUX:
-            out.append('MongeCrear(player, "Ammo_308Win", false, 20);')
-        for x in ('Mag_MP5_30Rnd Mag_MP5_30Rnd Compass BandageDressing BandageDressing '
+            out.extend(['MongeCrear(player, "Ammo_9x19", false, 15);',
+                        'MongeCrear(player, "Ammo_9x19", false, 15);',
+                        'MongeCrear(player, "Ammo_308Win", false, 20);',
+                        'MongeCrear(player, "Mag_MP5_30Rnd");',
+                        'MongeCrear(player, "Mag_MP5_30Rnd");'])
+        else:
+            out.extend(['if (!MongeCrear(mochila, "TacticalGloves_Black")) MongeCrear(player, "TacticalGloves_Black");',
+                        'MongeCrear(player, "AmmoBox_762x54_20Rnd");',
+                        'MongeCrear(player, "AmmoBox_762x54_20Rnd");',
+                        'MongeCrear(player, "TacticalBaconCan");'])
+        for x in ('Compass BandageDressing BandageDressing '
                   'TetracyclineAntibiotics PurificationTablets VitaminBottle PetrolLighter TunaCan TunaCan Zagorky').split():
             out.append(f'MongeCrear(player, "{x}");')
     elif g in LOBOS:

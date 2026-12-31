@@ -1,7 +1,3 @@
-Luna, actualiza MongeCo-op a 1.17 en el equipo de Claudio. Lee PRIMERO-LUNA.txt y sigue A y P. Si hay una partida activa espera al cierre acordado sin abrir ventanas. Localiza el Panel.pyw habitual, respalda fuera de su carpeta los archivos afectados y sustituye únicamente lo necesario en esa misma carpeta, sin anidar otra. Conserva rutas, ensayos, perfiles, cuentas, mods y partidas de ambos mapas. No pulses Preparar, Aplicar ni Nueva partida durante la instalación.
+Luna, actualiza MongeCo-op a 1.18. Sigue A y Q de PRIMERO-LUNA.txt. Si el servidor está activo, espera a la parada acordada. Respalda los archivos afectados e instala en la carpeta habitual del panel. Conserva rutas, perfiles, cuentas, mods y partidas.
 
-En Desarrollo importa Ejemplos/Duo-AK.json y simula. Verifica Black Ops Claux · AK para el anfitrión y Alex Lobo Solitario · CQC para el primer invitado. Comprueba que Duo-CQC conserva la Tundra.
-
-Solo si Claudio quiere activar AK, sigue P con el servidor parado. Exporta el perfil instalado y cambia únicamente su plaza en Por jugador. Conserva las cuentas y el resto de ajustes. Revisa las diferencias y aplica con copia. No importes el ejemplo completo en la partida activa.
-
-Verifica la compilación y la continuidad de las vidas. En la próxima vida nueva de Claudio comprueba el KA-74 con silenciador, PSO-1 con pila y tres cargadores de 45, uno montado y dos de reserva. Comprueba también el MP5-K y los atajos. Informa de los resultados y lo pendiente sin compartir datos privados.
+En Desarrollo simula Ejemplos/Duo-AK.json. Si el anfitrión autoriza el cambio en Producción, con el servidor parado comprueba las rutas, exporta el perfil instalado y aplica con copia conservando la partida. Verifica el kit en la próxima vida nueva e informa de lo pendiente sin divulgar datos privados.

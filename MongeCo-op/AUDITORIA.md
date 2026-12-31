@@ -1,3 +1,9 @@
+# MongeCo-op 1.18 · Black Ops Claux · AK y Mosin
+
+El kit Black Ops Claux · AK lleva un KA-74 con miras abiertas y tres cargadores de 45, un Mosin 91/30 cargado con mira PU, dos cajas de 20 cartuchos de 7,62 × 54 mm y una lata de beicon. Conserva la camisa, el portaplacas y los suministros. Lleva pañuelo negro, calzado de senderismo bajo negro y guantes en la mochila. Black Ops Claux conserva la Tundra y el MP5-K.
+
+Los perfiles con este kit se exportan como MongeCo-op/1.18. El panel sigue aceptando los perfiles 1.17. El equipo se entrega al nacer en una vida nueva. Las pruebas verifican las clases y la misión generada. La compilación de Enforce y el inventario real se comprueban al jugar.
+
 # MongeCo-op 1.17 · Black Ops Claux · AK
 
 La variante conserva el MP5-K, la ropa negra y los suministros de Black Ops Claux. Sustituye la Tundra, la mira de caza y los cartuchos .308 por AK74 con AK74_WoodBttstck, AK74_Hndgrd, AK_Suppressor y PSO1Optic con Battery9V. MongeCargar monta un Mag_AK74_45Rnd y MongeCrear añade otros dos al inventario. Ambas funciones solicitan la capacidad máxima de cada cargador.

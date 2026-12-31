@@ -799,7 +799,7 @@ class Pruebas(unittest.TestCase):
         anterior['jugadores']['Anfitrión']['gear']=j.CLAUX_AK
         self.assertEqual(d,anterior)
         resumen=simulador.simular(d)['Resumen']
-        for texto in ('Anfitrión · Black Ops Claux · AK','KA-74 con silenciador','PSO-1','tres cargadores de 45'):
+        for texto in ('Anfitrión · Black Ops Claux · AK','KA-74 con miras abiertas','Mosin 91/30','tres cargadores de 45'):
             self.assertIn(texto,resumen)
         a=self.a
         (a.m/'db').mkdir()
@@ -809,16 +809,17 @@ class Pruebas(unittest.TestCase):
         mision=(a.m/'init.c').read_text('utf8')
         numero=list(d['jugadores']).index('Anfitrión')
         codigo=mision.split(f'void MongeKit{numero}(')[1].split('Print("[MongeEquipo] Fin')[0]
-        for clase in ('AK74','AK74_WoodBttstck','AK74_Hndgrd','AK_Suppressor','PSO1Optic',
-                      'MP5K','PistolSuppressor','AssaultBag_Black','PlateCarrierVest_Black','Rangefinder'):
+        for clase in ('AK74','AK74_WoodBttstck','AK74_Hndgrd','Mosin9130','PUScopeOptic',
+                      'HikingBootsLow_Black','Bandana_Blackpattern','TacticalBaconCan',
+                      'AssaultBag_Black','PlateCarrierVest_Black','Rangefinder'):
             self.assertIn('"'+clase+'"',codigo)
-        self.assertIn('EntityAI mira = MongeCrear(pieza, "PSO1Optic", true);',codigo)
-        self.assertIn('MongeCrear(mira, "Battery9V", true);',codigo)
-        self.assertIn('MongeCrear(pieza, "AK_Suppressor", true);',codigo)
+        self.assertIn('mosin.SpawnAmmo("Ammo_762x54"',codigo)
+        self.assertIn('MongeCrear(mochila, "TacticalGloves_Black")',codigo)
         self.assertEqual(codigo.count('MongeCargar(pieza, "Mag_AK74_45Rnd");'),1)
         self.assertEqual(codigo.count('MongeCrear(player, "Mag_AK74_45Rnd");'),2)
-        self.assertEqual(codigo.count('"Mag_MP5_30Rnd"'),3)
-        for clase in ('Winchester70','HuntingOptic','Ammo_308Win','Mag_AK74_30Rnd','PSO11Optic'):
+        self.assertEqual(codigo.count('"AmmoBox_762x54_20Rnd"'),2)
+        for clase in ('AK_Suppressor','PSO1Optic','MP5K','Mag_MP5_30Rnd','Ammo_9x19',
+                      'CombatBoots_Black','BalaclavaMask_Black','Winchester70'):
             self.assertNotIn('"'+clase+'"',codigo)
         livonia=CE.parent/'dayzOffline.enoch'
         if (livonia/'db/types.xml').is_file():
@@ -827,7 +828,7 @@ class Pruebas(unittest.TestCase):
             self.assertFalse(clases-set(e.catalog(livonia)))
         perfil=a.s/'ak.json'
         pf.exportar(perfil,a.settings())
-        self.assertEqual(m.read(perfil)['formato'],'MongeCo-op/1.17')
+        self.assertEqual(m.read(perfil)['formato'],'MongeCo-op/1.18')
         self.assertEqual(pf.importar(perfil),dict(d,level='Equilibrado'))
         for uid in ids.values(): self.assertNotIn(uid,perfil.read_text('utf8'))
         a.apply(**pf.importar(pf.BASE/'Ejemplos/Duo.json'),cuentas=ids)
