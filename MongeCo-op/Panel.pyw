@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.13   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.14   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -114,12 +114,14 @@ def produccion(w):
         if i<2: ttk.Button(body,text='Elegir…',command=lambda v=var:choose(v)).grid(row=i,column=2,sticky='ew')
     ttk.Label(body,text='Solo al crear').grid(row=2,column=2)
     botin=tk.BooleanVar(value=True)
+    atajos=tk.BooleanVar(value=True)
     iman=tk.BooleanVar(value=True)
     diurno=tk.BooleanVar(value=True)
     campos=dict(level=level,close=close,rain=rain,day=day,night=night,gear=gear)
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in campos.items()},custom=custom.copy()))
         if not botin.get(): d['botin']=False
+        if not atajos.get(): d['atajos']=False
         if not iman.get(): d['iman']=False
         if not diurno.get(): d['diurno']=False
         return d
@@ -132,6 +134,7 @@ def produccion(w):
         mapa.set(destino)
         combo.configure(values=pf.POR_MAPA[destino])
         barra.previo=destino
+        atajos.set(data.get('atajos',True))
         iman.set(data.get('iman',True))
         botin.set(data.get('botin',True))
         diurno.set(data.get('diurno',True))
@@ -229,7 +232,7 @@ def produccion(w):
         rows=pf.filas(d['level'],d.get('ia'),d.get('mapa'))
         cambios=pf.diferencias(a.settings(),d)
         if a.mision_pendiente():
-            cambios+='\nAplicar actualizará la misión a 1.13.'
+            cambios+='\nAplicar actualizará la misión a 1.14.'
         if not a.reloj_coincide(diurno.get()):
             if cambios=='Sin diferencias de juego.': cambios=''
             cambios+='\nSe actualizará el reloj de arranque del servidor.'
@@ -246,6 +249,7 @@ def produccion(w):
                 aviso+='Si falta el origen en esta partida, todos reaparecerán cerca de '+d['inicio']['anterior']+'.\n'
         elif a.settings().get('inicio'):
             aviso+='Se retirará el inicio conjunto de init.c.\n'
+        if atajos.get(): aviso+='Atajos 1–7 para vidas nuevas en init.c.\n'
         if rows: aviso+='Relevo de patrullas'+(', zonas imán' if iman.get() else '')+(' y botín' if botin.get() else '')+' en init.c.\n'
         if d.get('jugadores') or a.settings().get('jugadores'):
             aviso+='Se actualizará init.c para nuevas vidas. Revisa las plazas.\n'
@@ -292,6 +296,7 @@ def produccion(w):
     elegir_mapa.bind('<<ComboboxSelected>>',cambiar_mapa)
     combo.bind('<<ComboboxSelected>>',lambda ev:setattr(barra,'ia',None))
     ttk.Button(body,text='Aparición humana…',command=lambda:run(lambda:barra.apariciones(close))).grid(row=6,column=1,sticky='w')
+    ttk.Checkbutton(body,text='Atajos 1–7',variable=atajos).grid(row=6,column=0,sticky='w')
     casillas=ttk.Frame(body)
     casillas.grid(row=7,column=1,sticky='w')
     ttk.Checkbutton(casillas,text='Lluvia reducida',variable=rain).pack(side='left')
@@ -395,7 +400,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.13   /   Desarrollo')
+    root.title('MongeCo-op 1.14   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

@@ -1,3 +1,11 @@
+# MongeCo-op 1.14 · Lobo Solitario y accesos rápidos
+
+Los perfiles Lobo Solitario existentes apuntan al mismo nombre y reciben los cambios al volver a aplicar y nacer. CQC usa Aug, ACOGOptic_6x, M4_Suppressor y cargadores STANAG de 60 y 30. UMP45 usa PistolSuppressor, M68Optic con Battery9V y Mag_UMP_25Rnd. Se mantienen los suministros, se retiran la FX-45 y la funda en CQC y se equipa cada arma en un hombro. La pila suelta es adicional a las montadas.
+
+Se ha revisado MissionServer.OnClientNewEvent de DayZ Script Diff 806f108. El método base equipa tanto los presets nativos como los conjuntos de StartingEquipSetup. Después se enumera el inventario y se solicitan atajos desde el índice cero, limitados por GetQuickBarSize. El evento de reconexión queda intacto. Se priorizan cuchillos y barritas. Los objetos personalizados de otras clases pueden no reconocerse. Desactivar Atajos 1–7 permite recuperar la gestión original.
+
+Pruebas sin interfaz con catálogos de Chernarus y Livonia de Central Economy 7d5a029, generación de misión, plazas ficticias y reversión. No se verifican en el motor las combinaciones de accesorios, el espacio físico, la recámara o la sincronización de la barra. Sigue M de PRIMERO-LUNA.txt. La auditoría anterior se conserva como historial.
+
 # MongeCo-op 1.13 · Presión constante y Livonia
 
 ## Por qué se vaciaba el aeródromo

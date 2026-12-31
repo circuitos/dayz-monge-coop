@@ -95,6 +95,7 @@ def simular(datos):
     resumen = [
         terreno.nombre+' · '+datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'),nombre_mapa)), '', *filas, '',
         'Botín IA · '+('objetivo 25–32 %, con una reserva de munición por arma' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
+        'Atajos al nacer · '+('1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS, 7 comida' if datos.get('atajos',True) else 'originales'),
         'Zonas imán · '+(f"{len(terreno.imanes(datos['level'] in pf.GUERRAS))} puntos, atraen patrullas ociosas a menos de 2,5 km" if datos.get('iman',True) and ia['Patrols'] else 'sin atracción'),
         'Arranque · '+('09:00 en cada arranque' if datos.get('diurno',True) else 'Hora persistente'),
         f"Día ×{d:g}  ·  Noche ×{d*n:g}",
@@ -227,8 +228,10 @@ def panel(root, editor, cambiar):
         estado.set('Cambios pendientes de simular')
 
     botin=tk.BooleanVar(value=True)
+    atajos=tk.BooleanVar(value=True)
     iman=tk.BooleanVar(value=True)
     mapa=tk.StringVar(value=pf.mapas.CHERNARUS)
+    atajos.trace_add('write',pendiente)
     iman.trace_add('write',pendiente)
     mapa.trace_add('write',pendiente)
     diurno=tk.BooleanVar(value=True)
@@ -237,6 +240,7 @@ def panel(root, editor, cambiar):
     def datos():
         d=barra.incluir(dict({k:v.get() for k,v in variables.items()},custom=custom.copy()))
         if not botin.get(): d['botin']=False
+        if not atajos.get(): d['atajos']=False
         if not iman.get(): d['iman']=False
         if not diurno.get(): d['diurno']=False
         return d
@@ -258,6 +262,7 @@ def panel(root, editor, cambiar):
 
     def cargar(data):
         botin.set(data.get('botin',True))
+        atajos.set(data.get('atajos',True))
         iman.set(data.get('iman',True))
         mapa.set(data.get('mapa',pf.mapas.CHERNARUS))
         niveles.configure(values=pf.POR_MAPA[mapa.get()])
@@ -314,6 +319,7 @@ def panel(root, editor, cambiar):
         ttk.Label(fila,text=titulo).pack(side='left')
         ttk.Entry(fila,textvariable=variables[k],width=7).pack(side='right')
     ttk.Checkbutton(izq,text='Botín IA 25–32 %',variable=botin).pack(anchor='w')
+    ttk.Checkbutton(izq,text='Atajos 1–7 al nacer',variable=atajos).pack(anchor='w')
     ttk.Checkbutton(izq,text='Zonas imán de combate',variable=iman).pack(anchor='w')
     ttk.Checkbutton(izq,text='Arrancar a las 09:00',variable=diurno).pack(anchor='w')
     boton('Simular',probar)

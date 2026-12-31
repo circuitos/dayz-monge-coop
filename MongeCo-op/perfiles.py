@@ -193,8 +193,9 @@ def resumen(rows):
 def validar(datos):
     d=copy.deepcopy(datos)
     claves={'level','gear','day','night','rain','close','custom'}
-    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','botin','iman','mapa'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
+    exigir(isinstance(d,dict) and set(d)-{'ia','jugadores','vision','inicio','diurno','botin','iman','mapa','atajos'}==claves,'Se esperaba una configuración completa de MongeCo-op.')
     exigir(type(d.get('botin',True)) is bool,'El botín debe ser booleano.')
+    exigir(type(d.get('atajos',True)) is bool,'Los atajos deben ser booleanos.')
     exigir(type(d.get('iman',True)) is bool,'Las zonas imán deben ser booleanas.')
     mapa=mapas.terreno(d.get('mapa')).nombre
     if mapa==mapas.CHERNARUS: d.pop('mapa',None)
@@ -227,7 +228,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -248,6 +249,8 @@ def exportar(path,datos):
     if 'diurno' in d or d['level'] in GUERRA: version='MongeCo-op/1.11'
     if 'botin' in d or {'anterior','volver'} & d.get('inicio',{}).keys(): version='MongeCo-op/1.12'
     if 'mapa' in d or 'iman' in d: version='MongeCo-op/1.13'
+    if 'atajos' in d or any(v['gear']==jugadores.CQC for v in d.get('jugadores',{}).values()):
+        version='MongeCo-op/1.14'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
@@ -260,6 +263,7 @@ def diferencias(a,b):
         out=dict(Perfil=d['level'],Día=d['day'],Noche=d['night'],Lluvia=d['rain'],
                  Cercanía=d['close'],Equipo=d['gear'])
         out['Mapa']=d.get('mapa',mapas.CHERNARUS)
+        out['Atajos al nacer']=d.get('atajos',True)
         out['Zonas imán']=d.get('iman',True)
         out['Botín IA']=d.get('botin',True)
         out['Reloj al arrancar']='09:00' if d.get('diurno',True) else 'Persistente'

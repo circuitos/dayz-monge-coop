@@ -1,0 +1,37 @@
+{
+  "formato": "MongeCo-op/1.14",
+  "partida": {
+    "level": "Perímetro de Guerra",
+    "day": "4.0",
+    "night": "2.0",
+    "gear": "Vanilla",
+    "close": false,
+    "rain": true,
+    "custom": {},
+    "inicio": {
+      "modo": "Conjunta en ubicación",
+      "distancia": 9,
+      "ventana": 300,
+      "radio": 150,
+      "lugares": [
+        "NWAF",
+        "Grishino",
+        "Lopatino",
+        "Novaya",
+        "Cruce de Kabanino"
+      ],
+      "puntos": [],
+      "anterior": "NWAF"
+    },
+    "jugadores": {
+      "Invitado 1": {
+        "gear": "Alex Lobo Solitario · CQC",
+        "custom": {}
+      },
+      "Anfitrión": {
+        "gear": "Black Ops Claux",
+        "custom": {}
+      }
+    }
+  }
+}

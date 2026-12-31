@@ -7,15 +7,17 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import equipo
 
-VERSION='1.13'
+VERSION='1.14'
 PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
 COMUN='Usar equipo común'
 DMR='Alex Lobo Solitario · DMR'
 VSD='Alex Lobo Solitario · VSD'
-LOBOS={DMR:('M14','ACOGOptic_6x','Mag_M14_20Rnd','Ammo_308Win'),
+CQC='Alex Lobo Solitario · CQC'
+LOBOS={CQC:('Aug','ACOGOptic_6x','Mag_STANAG_60Rnd','Ammo_556x45'),
+       DMR:('M14','ACOGOptic_6x','Mag_M14_20Rnd','Ammo_308Win'),
        VSD:('SVD','PSO11Optic','Mag_SVD_10Rnd','Ammo_762x54')}
 ROPA=dict(Body='HuntingJacket_Summer',Legs='HunterPants_Brown',Feet='HikingBootsLow_Black',
-          Back='HuntingBag',Headgear='BeanieHat_Green',Gloves='WoolGlovesFingerless_Black',
+          Back='AssaultBag_Green',Headgear='Mich2001Helmet',Gloves='WoolGlovesFingerless_Black',
           Mask='BalaclavaMask_Black',Hips='HipPack_Green',Vest='PlateCarrierVest_Green')
 COMIDA='Honey ZagorkyChocolate ZagorkyPeanuts SodaCan_Kvass'
 UTILES='WeaponCleaningKit LeatherSewingKit DuctTape HuntingKnife BandageDressing TetracyclineAntibiotics Epinephrine Epinephrine PetrolLighter ChernarusMap Compass'
@@ -23,7 +25,7 @@ CLAUX='Black Ops Claux'
 NEGRO=dict(Body='TacticalShirt_Black',Legs='CargoPants_Black',Feet='CombatBoots_Black',
            Back='AssaultBag_Black',Headgear='BallisticHelmet_Black',Gloves='TacticalGloves_Black',
            Mask='BalaclavaMask_Black',Vest='PlateCarrierVest_Black')
-OPCIONES=[COMUN,*equipo.SETS,CLAUX,VSD,DMR,equipo.CUSTOM]
+OPCIONES=[COMUN,*equipo.SETS,CLAUX,VSD,DMR,CQC,equipo.CUSTOM]
 
 
 def validar(plazas,ids=None):
@@ -54,12 +56,16 @@ def descripcion(d):
     if g==CLAUX:
         return ('Black Ops Claux · MP5-K con silenciador y tres cargadores de 30, Tundra con mira de caza, '
                 'portaplacas y ropa negra, mochila de asalto, GPS, telémetro, brújula, agua, comida y medicinas.')
+    if g==CQC:
+        return ('Alex Lobo Solitario · CQC · AUR AX con ATOG 6×48, 60 montadas y dos reservas de 30. '
+                'USG-45 con Combat Sights y pila, 25 montadas y dos reservas de 25. Ambos con silenciador. '
+                '40 cartuchos de 5,56 y 50 de .45 sueltos. Casco táctico, mochila de asalto, GPS, pila extra, epoxi y suministros.')
     if g in LOBOS:
         arma,optica,mag,ammo=LOBOS[g]
         silenciador='normalizado o improvisado' if g==VSD else 'improvisado'
         return (f'{g} · {arma} + {optica}, silenciador {silenciador}. FX-45 con mira y silenciador. '
                 'Un cargador montado y dos de reserva por arma. 40 cartuchos de fusil y 50 de .45 sueltos. '
-                'Portaplacas con bolsillos y funda, ropa y mochila de caza, GPS con pila, mapa, brújula sin pilas, cantimplora llena de agua limpia, miel, dos barritas, kvas, reparación y botiquín. '
+                'Portaplacas con bolsillos y funda, casco táctico, mochila de asalto, epoxi, pila extra, GPS con pila, mapa, brújula sin pilas, cantimplora llena de agua limpia, miel, dos barritas, kvas, reparación y botiquín. '
                 'El peso reduce la resistencia.')
     return g+(' · '+' '.join(d['custom'].values()) if d['custom'] else '')
 
@@ -160,7 +166,12 @@ AYUDAS=r'''
     void MongeCargar(EntityAI arma, string tipo)
     {
         Weapon_Base fusil = Weapon_Base.Cast(arma);
-        if (!fusil || !fusil.SpawnAttachedMagazine(tipo, 0))
+        Magazine montado;
+        if (fusil)
+            montado = fusil.SpawnAttachedMagazine(tipo, 0);
+        if (montado)
+            montado.ServerSetAmmoCount(montado.GetAmmoMax());
+        else
             Print("[MongeEquipo] No se pudo montar " + tipo);
     }
 '''
@@ -212,24 +223,38 @@ def lineas(d):
         arma,optica,mag,ammo=LOBOS[g]
         out.extend(['EntityAI chaleco = player.FindAttachmentBySlotName("Vest");',
             'MongeCrear(chaleco, "PlateCarrierPouches_Green", true);',
-            'EntityAI funda = MongeCrear(chaleco, "PlateCarrierHolster_Green", true);',
-            'pieza = MongeCrear(funda, "FNX45", true);',
-            'if (!pieza) pieza = MongeCrear(player, "FNX45");',
-            'MongeCrear(pieza, "PistolSuppressor", true);',
-            'MongeCrear(pieza, "FNP45_MRDSOptic", true);',
-            'MongeCargar(pieza, "Mag_FNX45_15Rnd");',
+            'MongeCrear(player, "EpoxyPutty");',
+            'MongeCrear(player, "Battery9V");'])
+        reserva=mag
+        corta='Mag_FNX45_15Rnd'
+        if g==CQC:
+            reserva='Mag_STANAG_30Rnd'
+            corta='Mag_UMP_25Rnd'
+            out.extend(['pieza = MongeCrear(player, "UMP45", true);',
+                        'MongeCrear(pieza, "PistolSuppressor", true);',
+                        'EntityAI punto = MongeCrear(pieza, "M68Optic", true);',
+                        'MongeCrear(punto, "Battery9V", true);'])
+        else:
+            out.extend(['EntityAI funda = MongeCrear(chaleco, "PlateCarrierHolster_Green", true);',
+                        'pieza = MongeCrear(funda, "FNX45", true);',
+                        'if (!pieza) pieza = MongeCrear(player, "FNX45");',
+                        'MongeCrear(pieza, "PistolSuppressor", true);',
+                        'MongeCrear(pieza, "FNP45_MRDSOptic", true);'])
+        out.extend([f'MongeCargar(pieza, "{corta}");',
             f'pieza = MongeCrear(player, "{arma}", true);',
             f'EntityAI mira = MongeCrear(pieza, "{optica}", true);'])
         if g==VSD:
             out.extend(['if (mira) MongeCrear(mira, "Battery9V", true);',
                         'if (!MongeCrear(pieza, "AK_Suppressor", true))',
                         '    MongeCrear(pieza, "ImprovisedSuppressor", true);'])
+        elif g==CQC:
+            out.append('MongeCrear(pieza, "M4_Suppressor", true);')
         else:
             out.append('MongeCrear(pieza, "ImprovisedSuppressor", true);')
         out.extend([f'MongeCargar(pieza, "{mag}");',
             'pieza = MongeCrear(player, "GPSReceiver");',
             'MongeCrear(pieza, "Battery9V", true);'])
-        for x in [mag,mag,'Mag_FNX45_15Rnd','Mag_FNX45_15Rnd',*COMIDA.split()]:
+        for x in [reserva,reserva,corta,corta,*COMIDA.split()]:
             out.append(f'MongeCrear(player, "{x}");')
         for x,n in [(ammo,20),(ammo,20),('Ammo_45ACP',25),('Ammo_45ACP',25)]:
             out.append(f'MongeCrear(player, "{x}", false, {n});')
@@ -299,8 +324,9 @@ def cambios(a,plazas,ids,comun,botin=False,patrullas=False):
     path=a.m/'init.c'
     control=a.d/'equipo-mision.json'
     anterior=a.settings()
-    gestionado=anterior.get('jugadores') or anterior.get('inicio') or (control.exists() and any(motor.read(control).get(k) for k in ('botin','patrullas')))
-    gestionar=plazas or comun.get('inicio') or patrullas
+    gestionado=anterior.get('jugadores') or anterior.get('inicio') or (control.exists() and any(motor.read(control).get(k) for k in ('botin','patrullas','atajos')))
+    atajos=comun.get('atajos',True)
+    gestionar=plazas or comun.get('inicio') or patrullas or atajos
     if not gestionar and not gestionado:
         return {}
     if gestionado and not control.exists():
@@ -314,7 +340,7 @@ def cambios(a,plazas,ids,comun,botin=False,patrullas=False):
     else:
         base=actual
     if gestionar and base.replace(b'\r\n',b'\n')!=(a.src/'init.c').read_bytes().replace(b'\r\n',b'\n'):
-        raise ValueError('Solo se admite el init.c original de '+terreno.nombre+' para equipo, patrullas o inicio conjunto.')
+        raise ValueError('Solo se admite el init.c original de '+terreno.nombre+' para equipo, atajos, patrullas o inicio conjunto.')
     if plazas:
         catalogo=set(equipo.catalog(a.m))
         for kit in [*plazas.values(),comun]:
@@ -323,13 +349,20 @@ def cambios(a,plazas,ids,comun,botin=False,patrullas=False):
             if faltan:
                 raise ValueError('Clases fuera de types.xml para el equipo por jugador · '+', '.join(sorted(faltan)))
     nuevo=inicio.integrar(generar(base,plazas,ids,comun),comun.get('inicio'),mapa)
+    bloques=[]
+    if atajos:
+        if 'OnClientNewEvent' in nuevo.decode('utf8'):
+            raise ValueError('Misión no reconocida para asignar los atajos.')
+        bloques.append((inicio.BASE/'atajos.c').read_text('utf8'))
     if patrullas:
-        patron=r'class\s+CustomMission\s*:\s*MissionServer\s*\{'
         imanes=terreno.imanes(comun['level'] in perfiles.GUERRAS) if comun.get('iman',True) else []
         bloque=(inicio.BASE/'botin.c').read_text('utf8').replace('@BOTIN@',str(bool(botin)).lower())
-        bloque=bloque.replace('@IMANES@','\n'.join(f'        m_MongeImanes.Insert(Vector({x}, 0, {z}));' for x,z in imanes))
+        bloques.append(bloque.replace('@IMANES@','\n'.join(f'        m_MongeImanes.Insert(Vector({x}, 0, {z}));' for x,z in imanes)))
+    if bloques:
+        bloque='\n'.join(bloques)
+        patron=r'class\s+CustomMission\s*:\s*MissionServer\s*\{'
         texto,n=re.subn(patron,lambda m:m.group()+'\n'+bloque,nuevo.decode('utf8'))
         if n!=1:
             raise ValueError('CustomMission no reconocida.')
         nuevo=texto.encode('utf8')
-    return {path:nuevo,control:dict(version=VERSION if patrullas else '',patrullas=bool(patrullas),botin=bool(botin),base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}
+    return {path:nuevo,control:dict(version=VERSION,atajos=atajos,patrullas=bool(patrullas),botin=bool(botin),base=base.decode('utf8'),hash=hashlib.sha256(nuevo).hexdigest())}

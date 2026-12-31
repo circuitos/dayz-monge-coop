@@ -307,9 +307,9 @@ class Missions {
         control=self.d/'equipo-mision.json'
         datos=self.settings()
         patrullas=read(self.ai).get('Patrols')
-        necesita=datos.get('inicio') or patrullas
+        necesita=datos.get('atajos',True) or datos.get('jugadores') or datos.get('inicio') or patrullas
         return bool(necesita and (not control.exists() or 'botin' not in read(control)
-                    or (patrullas and read(control).get('version')!=VERSION)))
+                    or read(control).get('version')!=VERSION))
 
     def reloj_coincide(self,diurno):
         cfg=self.cfg.read_text('utf-8-sig')
@@ -370,7 +370,7 @@ class Missions {
         p=self.d/'identidades.json'
         return read(p) if p.exists() else {}
 
-    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True,iman=True,mapa=None):
+    def apply(self,level,close,rain,day=4,night=2,gear=equipo.VANILLA,custom=None,ia=None,jugadores=None,cuentas=None,vision=None,inicio=None,diurno=True,botin=True,iman=True,mapa=None,atajos=True):
         stopped()
         self.validate()
         self.owned()
@@ -384,6 +384,7 @@ class Missions {
         if ia is not None: settings['ia']=ia
         import jugadores as individual
         if botin is not True: settings['botin']=botin
+        if atajos is not True: settings['atajos']=atajos
         if iman is not True: settings['iman']=iman
         if mapa is not None: settings['mapa']=mapa
         if diurno is not True: settings['diurno']=diurno

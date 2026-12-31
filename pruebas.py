@@ -317,6 +317,71 @@ class Pruebas(unittest.TestCase):
         a.apply(level,False,False)
         self.assertEqual((a.m/f).read_bytes(),(CE/f).read_bytes())
 
+    def test_lobos_114(self):
+        import jugadores as j, re
+        for g in (j.DMR,j.VSD,j.CQC):
+            lineas=j.lineas(dict(gear=g,custom={}))
+            codigo='\n'.join(lineas)
+            for x in ('AssaultBag_Green','Mich2001Helmet','EpoxyPutty','GPSReceiver','Compass','BandageDressing','HuntingKnife'):
+                self.assertIn('"'+x+'"',codigo)
+            self.assertEqual(lineas.count('MongeCrear(player, "Battery9V");'),1)
+            self.assertNotIn('HuntingBag',codigo)
+            self.assertNotIn('BeanieHat_Green',codigo)
+            clases=set(re.findall(r'"([A-Za-z0-9_]+)"',codigo))-{'Vest','Back'}
+            for destino in (CE,CE.parent/'dayzOffline.enoch'):
+                if (destino/'db/types.xml').is_file():
+                    self.assertFalse(clases-set(e.catalog(destino)))
+        for x in ('Aug','ACOGOptic_6x','M4_Suppressor','UMP45','M68Optic','PistolSuppressor'):
+            self.assertEqual(codigo.count('"'+x+'"'),1)
+        self.assertIn('MongeCrear(punto, "Battery9V", true)',codigo)
+        self.assertIn('MongeCargar(pieza, "Mag_STANAG_60Rnd")',codigo)
+        self.assertIn('MongeCargar(pieza, "Mag_UMP_25Rnd")',codigo)
+        for x,n in [('Mag_STANAG_30Rnd',2),('Mag_STANAG_60Rnd',1),('Mag_UMP_25Rnd',3),
+                    ('Ammo_556x45',2),('Ammo_45ACP',2),('FNX45',0),('Mag_SVD',0),('Mag_M14',0)]:
+            self.assertEqual(codigo.count(x),n,x)
+
+    def test_cqc_portable(self):
+        import perfiles as pf, jugadores as j,simulador
+        a=self.a
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        for nombre,plaza in [('Alex-CQC','Anfitrión'),('Duo-CQC','Invitado 1')]:
+            d=pf.importar(pf.BASE/'Ejemplos'/(nombre+'.json'))
+            self.assertEqual(d['jugadores'][plaza]['gear'],j.CQC)
+            if plaza=='Invitado 1': self.assertEqual(d['jugadores']['Anfitrión']['gear'],j.CLAUX)
+            self.assertIn('CQC',simulador.simular(d)['Resumen'])
+            ids={k:str(76561197960265729+i) for i,k in enumerate(d['jugadores'])}
+            a.apply(**dict(d,level='Equilibrado'),cuentas=ids)
+            path=a.s/(nombre+'.json')
+            pf.exportar(path,a.settings())
+            self.assertEqual(m.read(path)['formato'],'MongeCo-op/1.14')
+            self.assertEqual(pf.importar(path),a.settings())
+            for uid in ids.values(): self.assertNotIn(uid,path.read_text('utf8'))
+            self.assertIn('"UMP45"',(a.m/'init.c').read_text('utf8'))
+
+    def test_atajos_nacimiento(self):
+        import perfiles as pf
+        a=self.a
+        mision=a.m/'init.c'
+        base=mision.read_bytes()
+        for gear in [e.VANILLA,'Cazador']:
+            a.apply('A medida',True,True,gear=gear,ia=[])
+            codigo=mision.read_text('utf8')
+            self.assertEqual(codigo.count('override PlayerBase OnClientNewEvent'),1)
+            self.assertLess(codigo.index('super.OnClientNewEvent'),codigo.index('MongeAtajos(humano)'))
+            for texto in ('!humano.IsAI()', 'GetQuickBarSize()', 'SetQuickBarEntityShortcut(elegido, i)', 'tecla - 1'):
+                self.assertIn(texto,codigo)
+            for i,tipo in enumerate(('Knife','UMP45_Base','Weapon_Base','BandageDressing','Compass','GPSReceiver','Zagorky'),1):
+                self.assertRegex(codigo,tipo+r'[^\n]*\n\s+return '+str(i)+';')
+            self.assertNotIn('OnClientReadyEvent',codigo)
+            self.assertFalse(a.mision_pendiente())
+        with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,atajos=1)
+        a.apply('A medida',True,True,ia=[],atajos=False)
+        self.assertEqual(mision.read_bytes(),base)
+        path=a.s/'barra.json'
+        pf.exportar(path,a.settings())
+        self.assertFalse(pf.importar(path)['atajos'])
+
     def test_plazas(self):
         import jugadores as j, perfiles as pf, simulador
         a=self.a
@@ -348,7 +413,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(texto.count('void MongeCargar'),1)
         a.apply('Equilibrado',True,True,gear='Cazador',botin=False)
         self.assertNotIn('MongeKit',mision.read_text('utf8'))
-        a.apply('A medida',True,True,gear='Cazador',ia=[])
+        a.apply('A medida',True,True,gear='Cazador',ia=[],atajos=False)
         self.assertEqual(mision.read_bytes(),original)
         self.assertEqual(a.cuentas(),cuentas)
         self.assertEqual(m.read(a.m/'cfggameplay.json')['PlayerData']['spawnGearPresetFiles'],['MongeEquipo.json'])
@@ -828,7 +893,7 @@ class Pruebas(unittest.TestCase):
         self.assertFalse(pf.importar(ruta)['iman'])
         with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,iman=1)
         with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,botin=1)
-        a.apply(**pf.importar(pf.BASE/'Configuraciones/Sin-patrullas.json'))
+        a.apply(**pf.importar(pf.BASE/'Configuraciones/Sin-patrullas.json'),atajos=False)
         self.assertEqual(path.read_bytes(),base)
 
     def test_informe_botin(self):
@@ -871,7 +936,7 @@ class Pruebas(unittest.TestCase):
         a.restore(copia)
         self.assertFalse(marca.exists())
         self.assertEqual((mundo/'players.db').read_bytes(),b'prueba')
-        a.apply('A medida',True,True,ia=[])
+        a.apply('A medida',True,True,ia=[],atajos=False)
         self.assertEqual((a.m/'init.c').read_bytes(),base)
 
     def test_inicio_fallo(self):
