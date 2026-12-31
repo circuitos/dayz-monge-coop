@@ -1,3 +1,11 @@
+# MongeCo-op 1.17 · Black Ops Claux · AK
+
+La variante conserva el MP5-K, la ropa negra y los suministros de Black Ops Claux. Sustituye la Tundra, la mira de caza y los cartuchos .308 por AK74 con AK74_WoodBttstck, AK74_Hndgrd, AK_Suppressor y PSO1Optic con Battery9V. MongeCargar monta un Mag_AK74_45Rnd y MongeCrear añade otros dos al inventario. Ambas funciones solicitan la capacidad máxima de cada cargador.
+
+Los perfiles con AK se exportan como MongeCo-op/1.17. El ejemplo Duo-AK mantiene los ajustes de Duo-CQC y cambia solo el equipo del anfitrión. Los perfiles anteriores conservan sus equipos y formatos de exportación.
+
+Las pruebas contrastan las clases con los catálogos de Chernarus y Livonia, el código generado para la plaza, la exportación sin cuentas y el regreso al conjunto original. Quedan pendientes en DayZ la compilación de Enforce, los accesorios montados, la carga, los huecos y los atajos. Sigue P de PRIMERO-LUNA.txt.
+
 # MongeCo-op 1.16 · Variedad y munición
 
 Se retira el sorteo específico de .45 ACP. Una tirada de 0 a 99 decide entre intentar una reserva del arma (0–69), elegir uno de 13 tipos de munición suelta con pesos iguales (70–94) o no añadir munición (95–99). Si la primera opción falla, se intenta la segunda una sola vez. Las reservas se llenan entre el 50 y el 100 % de su capacidad. El límite es una reserva por IA.

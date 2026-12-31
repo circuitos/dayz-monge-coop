@@ -461,8 +461,11 @@ class Pruebas(unittest.TestCase):
             widgets=top.winfo_children()[0].winfo_children()
             combos=[x for x in widgets if x.winfo_class()=='TCombobox']
             self.assertEqual(len(combos),5)
+            self.assertIn(j.CLAUX_AK,combos[0].cget('values'))
+            combos[0].set(j.CLAUX_AK)
             combos[1].set(j.VSD)
             next(x for x in widgets if x.winfo_class()=='TButton' and x.cget('text')=='Aceptar asignaciones').invoke()
+            self.assertEqual(barra.jugadores['Anfitrión']['gear'],j.CLAUX_AK)
             self.assertEqual(barra.jugadores['Invitado 1']['gear'],j.VSD)
         finally: root.destroy()
 
@@ -787,6 +790,50 @@ class Pruebas(unittest.TestCase):
         pf.exportar(perfil,a.settings())
         self.assertEqual(pf.importar(perfil),d)
         for uid in ids.values(): self.assertNotIn(uid,perfil.read_text('utf8'))
+
+    def test_claux_ak(self):
+        import jugadores as j, perfiles as pf, simulador, re
+        d=pf.importar(pf.BASE/'Ejemplos/Duo-AK.json')
+        anterior=pf.importar(pf.BASE/'Ejemplos/Duo-CQC.json')
+        self.assertEqual(anterior['jugadores']['Anfitrión']['gear'],j.CLAUX)
+        anterior['jugadores']['Anfitrión']['gear']=j.CLAUX_AK
+        self.assertEqual(d,anterior)
+        resumen=simulador.simular(d)['Resumen']
+        for texto in ('Anfitrión · Black Ops Claux · AK','KA-74 con silenciador','PSO-1','tres cargadores de 45'):
+            self.assertIn(texto,resumen)
+        a=self.a
+        (a.m/'db').mkdir()
+        m.shutil.copyfile(CE/'db/types.xml',a.m/'db/types.xml')
+        ids={k:str(76561197960265729+i) for i,k in enumerate(d['jugadores'])}
+        a.apply(**dict(d,level='Equilibrado'),cuentas=ids)
+        mision=(a.m/'init.c').read_text('utf8')
+        numero=list(d['jugadores']).index('Anfitrión')
+        codigo=mision.split(f'void MongeKit{numero}(')[1].split('Print("[MongeEquipo] Fin')[0]
+        for clase in ('AK74','AK74_WoodBttstck','AK74_Hndgrd','AK_Suppressor','PSO1Optic',
+                      'MP5K','PistolSuppressor','AssaultBag_Black','PlateCarrierVest_Black','Rangefinder'):
+            self.assertIn('"'+clase+'"',codigo)
+        self.assertIn('EntityAI mira = MongeCrear(pieza, "PSO1Optic", true);',codigo)
+        self.assertIn('MongeCrear(mira, "Battery9V", true);',codigo)
+        self.assertIn('MongeCrear(pieza, "AK_Suppressor", true);',codigo)
+        self.assertEqual(codigo.count('MongeCargar(pieza, "Mag_AK74_45Rnd");'),1)
+        self.assertEqual(codigo.count('MongeCrear(player, "Mag_AK74_45Rnd");'),2)
+        self.assertEqual(codigo.count('"Mag_MP5_30Rnd"'),3)
+        for clase in ('Winchester70','HuntingOptic','Ammo_308Win','Mag_AK74_30Rnd','PSO11Optic'):
+            self.assertNotIn('"'+clase+'"',codigo)
+        livonia=CE.parent/'dayzOffline.enoch'
+        if (livonia/'db/types.xml').is_file():
+            kit=' '.join(j.lineas(d['jugadores']['Anfitrión']))
+            clases=set(re.findall(r'"([A-Za-z0-9_]+)"',kit))-{'Vest','Back'}
+            self.assertFalse(clases-set(e.catalog(livonia)))
+        perfil=a.s/'ak.json'
+        pf.exportar(perfil,a.settings())
+        self.assertEqual(m.read(perfil)['formato'],'MongeCo-op/1.17')
+        self.assertEqual(pf.importar(perfil),dict(d,level='Equilibrado'))
+        for uid in ids.values(): self.assertNotIn(uid,perfil.read_text('utf8'))
+        a.apply(**pf.importar(pf.BASE/'Ejemplos/Duo.json'),cuentas=ids)
+        restaurado=(a.m/'init.c').read_text('utf8')
+        self.assertIn('"Winchester70"',restaurado)
+        self.assertNotIn('"AK74"',restaurado)
 
     def test_duo(self):
         import jugadores as j,perfiles as pf,simulador

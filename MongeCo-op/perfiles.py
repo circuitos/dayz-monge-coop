@@ -230,7 +230,7 @@ def importar(path):
     exigir(p.suffix.lower()=='.json' and p.stat().st_size<=512000,'Selecciona un JSON de hasta 500 KiB.')
     d=json.loads(p.read_text(encoding='utf-8-sig'))
     if isinstance(d,dict) and 'formato' in d:
-        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14'),'Versión de perfil no compatible.')
+        exigir(set(d)=={'formato','partida'} and d['formato'] in (FORMATO,'MongeCo-op/1.5','MongeCo-op/1.7','MongeCo-op/1.8','MongeCo-op/1.9','MongeCo-op/1.10','MongeCo-op/1.11','MongeCo-op/1.12','MongeCo-op/1.13','MongeCo-op/1.14','MongeCo-op/1.17'),'Versión de perfil no compatible.')
         d=d['partida']
     return validar(d)
 
@@ -253,6 +253,8 @@ def exportar(path,datos):
     if 'mapa' in d or 'iman' in d: version='MongeCo-op/1.13'
     if 'atajos' in d or any(v['gear']==jugadores.CQC for v in d.get('jugadores',{}).values()):
         version='MongeCo-op/1.14'
+    if any(v['gear']==jugadores.CLAUX_AK for v in d.get('jugadores',{}).values()):
+        version='MongeCo-op/1.17'
     value=json.dumps(dict(formato=version,partida=d),ensure_ascii=False,indent=2)
     exigir(len(value.encode('utf8'))<=512000,'Perfil demasiado grande.')
     with p.open('x',encoding='utf8') as f:
