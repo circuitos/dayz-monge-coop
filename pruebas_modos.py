@@ -74,8 +74,13 @@ class Modos(unittest.TestCase):
         for clase in ('Mosin9130','PUScopeOptic','Izh43Shotgun','Magnum',
                       'Ammo_762x54','Ammo_12gaPellets','Ammo_12gaSlug','Ammo_357',
                       'PressVest_Blue','HuntingJacket_Summer','WorkingBoots_Brown',
-                      'Canteen','GPSReceiver','Hook','TunaCan','BakedBeansCan','PowderedMilk'):
+                      'Canteen','GPSReceiver','Hook','TacticalBaconCan','PowderedMilk'):
             self.assertIn('"'+clase+'"',codigo)
+        self.assertEqual(codigo.count('MongeCrear(player, "TacticalBaconCan");'),2)
+        self.assertIn('agua.SetQuantityMax()',codigo)
+        clases=jugadores.clases_equipo(dict(gear=jugadores.SURVIVAL_HUNTER,custom={}))
+        self.assertIn('MilitaryBelt',clases)
+        self.assertNotIn('Hips',clases)
         self.assertNotIn('"MP5K"',codigo)
 
     def test_mod_servidor_pbo_integridad(self):

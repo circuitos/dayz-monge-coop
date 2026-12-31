@@ -1,3 +1,11 @@
+# MongeCo-op 1.21.1 · Cinturón y provisiones de Claux Survival Hunter
+
+La versión 1.21 rechazaba el kit al aplicar con «Clases fuera de types.xml para el equipo por jugador · Hips». El validador trataba el nombre de la ranura como una clase. La corrección excluye solo los argumentos de FindAttachmentBySlotName. Sigue comprobando MilitaryBelt, sus accesorios, armas, munición y objetos personalizados. No hace falta editar types.xml. Se conserva el formato de perfiles 1.21.
+
+El kit pide dos TacticalBaconCan en lugar de atún y judías y mantiene la leche en polvo. Intenta colocar una cantimplora en el cinturón y, si falla, en el inventario. Reutiliza el llenado y la comprobación de agua limpia de Lobo Solitario.
+
+Se reprodujo el error anterior en Chernarus y Livonia. Con la corrección, la generación de misión en memoria con Hunter y VSD pasa la validación en ambos catálogos. Se verificaron las dos latas y las instrucciones de llenado. Una clase inexistente sigue siendo rechazada, incluso si se llama Hips. Quedan pendientes el inventario en una vida nueva y la comprobación de los huecos en DayZ.
+
 # MongeCo-op 1.21 · Kit, puntería y neutralidad de Raiders
 
 ## Cambios sobre 1.20
