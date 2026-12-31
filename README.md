@@ -1,20 +1,30 @@
-# MongeCo-op 1.14
+# MongeCo-op 1.15
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 53 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
+Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 56 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
 
-## Lobo Solitario y accesos rápidos · 1.14
+## Patrullas y suministros · 1.15
 
-[Descargar la distribución](entregas/MongeCo-op-1.14-ES.zip) · [Alex como anfitrión](MongeCo-op/Ejemplos/Alex-CQC.json) · [Dúo con Claux](MongeCo-op/Ejemplos/Duo-CQC.json) · [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt)
+[Descargar ZIP completo](entregas/MongeCo-op-1.15-ES.zip) · [Prompt de Luna](MongeCo-op/Prompt-ChatGPT.txt) · [Pruebas del apartado N](MongeCo-op/PRIMERO-LUNA.txt)
+
+**Actualización**. Cierra el panel tras la parada acordada. Actualiza en la misma carpeta. En Producción pulsa Comprobar, exporta y aplica el perfil instalado con copia. No pulses Preparar ni Nueva partida. Las filas A medida mantienen sus ajustes. Comprueba en Informes si quedan excepciones o fallos de cierre.
+
+En Perímetro de Guerra se mantienen los 20 grupos y 40 IA. También conservan sus cupos la variante de 28 y Swarog. Las patrullas móviles armadas caminan e investigan ruidos hasta 180–360 m según su rol. Militares y mercenarios avanzan agachados en formación y pueden flanquear hasta 300 y 260 m respectivamente. Las zonas imán pueden enviar un solo grupo cada 120 s y priorizan edificios accesibles próximos al destino. Expansion decide la ruta y la cobertura. Los informes distinguen destinos de edificio, muestras bajo techo y uso de cobertura.
+
+**Botín IA ligero**. Cada IA puede recibir como máximo tres objetos adicionales sin mochila extra. Se sortean suministros de comida, agua, taller, salud o campo. Un 25 % de las tiradas de munición intenta colocar entre 8 y 18 cartuchos sueltos de .45 ACP, un 50 % intenta una reserva compatible y el resto no añade munición. El espacio, el consumo y los daños condicionan el botín recuperable.
+
+## Lobo Solitario y accesos rápidos
+
+[Descargar la distribución](entregas/MongeCo-op-1.15-ES.zip) · [Alex como anfitrión](MongeCo-op/Ejemplos/Alex-CQC.json) · [Dúo con Claux](MongeCo-op/Ejemplos/Duo-CQC.json) · [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt)
 
 VSD, DMR y CQC equipan mochila de asalto verde, casco táctico, masilla epoxi y una pila de 9 V suelta además de las montadas. CQC combina AUR AX con ATOG 6×48 y silenciador (60 montadas y dos reservas de 30) y USG-45 con Combat Sights, pila y silenciador (25 montadas y dos reservas de 25). Lleva 40 cartuchos sueltos de 5,56 y 50 de .45. Comprueba las recámaras.
 
-**Atajos 1–7** se activa por defecto al aplicar. En cada vida humana nueva solicita 1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS y 7 comida según los objetos y huecos disponibles. Una reconexión conserva la distribución manual. Verifica los accesos en el cliente según M de PRIMERO-LUNA.txt.
+**Atajos 1–8** se activa por defecto al aplicar. En cada vida humana nueva solicita 1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS, 7 comida y 8 cantimplora según los objetos y huecos disponibles. Una reconexión conserva la distribución manual. Verifica los accesos en el cliente según N de PRIMERO-LUNA.txt.
 
 Los ejemplos completos seleccionan Perímetro de Guerra en Chernarus. Para conservar una instalación, con el servidor parado pulsa Comprobar, exporta el perfil y cambia solo Por jugador y Atajos. Revisa y aplica con copia. Para una prueba individual independiente sigue la primera instalación de la guía, usa Alex-CQC y pon tu SteamID64 solo en la plaza Anfitrión de Producción. Conecta en local a `127.0.0.1:2302` con los cuatro mods. No necesitas abrir el router. La partida de Claudio sigue en su ordenador.
 
@@ -25,9 +35,9 @@ Los ejemplos completos seleccionan Perímetro de Guerra en Chernarus. Para conse
 **Partida existente**. Con el servidor parado usa Comprobar, exporta el perfil y pulsa Aplicar con copia. El script nuevo no se instala hasta aplicar. No borres la partida.
 
 - **El aeródromo se rellena**. Expansion bloqueaba el origen de una patrulla eliminada mientras quedaran sus cadáveres y hubiera jugadores a menos de 1800 m. El script suelta esas bajas y el origen vuelve a estar disponible a los 30 s en los perímetros y a los 45 s en el resto. Los tiradores tardan más. Los cuerpos se quedan en el suelo hasta 20 min. El perímetro tiene seis orígenes más, próximos a la pista.
-- **Zonas imán de combate**. Las patrullas errantes ociosas se encaminan a zonas militares, tres en ruta como máximo. Los disparos atraen a grupos armados desde 800 m en los perímetros. La IA no tiene necesidades propias. La [auditoría](MongeCo-op/AUDITORIA.md) explica hasta dónde llega la simulación de escasez.
+- **Zonas imán de combate**. En la 1.15 se limita el desplazamiento a una patrulla en ruta. Consulta la [auditoría](MongeCo-op/AUDITORIA.md).
 - **Flanqueo activo** en todas las patrullas móviles.
-- **Botín IA 25–32 %**, la mitad que antes. La reserva de munición por arma no se reduce.
+- El objetivo del 25–32 % de la 1.13 se retiró en la 1.15.
 - **Brújula sin pilas** en Alex Lobo Solitario VSD y DMR.
 
 | Livonia | Tope de grupos | Tope de IA |
@@ -47,7 +57,7 @@ Los perfiles **A medida** guardados conservan sus tiempos y su flanqueo hasta qu
 
 En mundos nuevos el primer puesto válido se guarda para los miembros admitidos del grupo. Al morir se intenta ese punto, después alternativas hasta 150 m y, si fallan los controles de seguridad, el nacimiento nativo. Conserva en privado MongeOrigen112.json junto con la partida.
 
-**Botín IA** está activo por defecto al aplicar. Intenta añadir reservas de las armas, agua o comida y útiles aleatorios a cada IA de patrulla. La 1.12 buscaba ocupar un 50–65 % de las casillas útiles y la 1.13 un 25–32 %. El espacio, el consumo y los daños influyen en lo que encontrarás. Tras parar revisa Informes → BOTÍN Y REGRESO y sigue K en el protocolo de Luna.
+**Botín IA** está activo por defecto al aplicar. Intenta añadir reservas de las armas, agua o comida y útiles aleatorios a cada IA de patrulla. La 1.12 buscaba ocupar un 50–65 % de las casillas útiles y la 1.13 un 25–32 %. El espacio, el consumo y los daños influyen en lo que encontrarás. Tras parar revisa Informes → BOTÍN Y REGRESO y sigue N en el protocolo de Luna.
 
 ## Perímetro de Guerra · 1.11
 
@@ -123,7 +133,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.14](entregas/MongeCo-op-1.14-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.15](entregas/MongeCo-op-1.15-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -149,9 +159,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.14 ES](entregas/MongeCo-op-1.14-ES.zip)
+**Paquete actual** · [MongeCo-op 1.15 ES](entregas/MongeCo-op-1.15-ES.zip)
 
-Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normalizando los finales de línea de Windows. Desde una extracción limpia se superaron 49 pruebas de regresión y 4 de aislamiento con Python 3.12 sin abrir ventanas. Se omitieron las 12 gráficas. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `c87e32bd9c38c5bd5eeb1f1b1effbf0cb97cd6f71c6e6364171e41d39f03307a`.
+Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normalizando los finales de línea de Windows. Desde una extracción limpia se superaron 52 pruebas de regresión y 4 de aislamiento con Python 3.12 sin abrir ventanas. Se omitieron las 12 gráficas. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `06357edf49d50a97cdc615057c20ff5fd78415db5e863a738ec972468656ab4e`.
 
 ### Preparar una entrega
 
@@ -159,7 +169,7 @@ Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normali
 2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
 
 ```powershell
-$version = '1.14.1'
+$version = '1.15.1'
 $zip = "entregas/MongeCo-op-$version-ES.zip"
 if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
 git archive --format=zip --output=$zip HEAD -- MongeCo-op/
