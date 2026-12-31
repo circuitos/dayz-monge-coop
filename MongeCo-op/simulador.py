@@ -94,7 +94,7 @@ def simular(datos):
         clima = 'umbral ' + wx.find('rain/thresholds').get('min') + ' · máximo ' + wx.find('rain/limits').get('max')
     resumen = [
         terreno.nombre+' · '+datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'),nombre_mapa)), '', *filas, '',
-        'Botín IA · '+('hasta 3 extras, con posibilidad de .45 ACP' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
+        'Botín IA · '+('hasta 3 extras, con reserva de arma o munición variada' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
         'Atajos al nacer · '+('1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS, 7 comida, 8 cantimplora' if datos.get('atajos',True) else 'originales'),
         'Zonas imán · '+(f"{len(terreno.imanes(datos['level'] in pf.GUERRAS))} puntos, hasta una patrulla ociosa en ruta cada 120 s, a menos de 2,5 km" if datos.get('iman',True) and ia['Patrols'] else 'sin atracción'),
         'Arranque · '+('09:00 en cada arranque' if datos.get('diurno',True) else 'Hora persistente'),

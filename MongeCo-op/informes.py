@@ -1,7 +1,7 @@
 """Histórico local por arranque del panel. Solo se guardan agregados."""
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 import tkinter as tk
 from tkinter import ttk, messagebox
 from tkinter.scrolledtext import ScrolledText
@@ -56,6 +56,8 @@ def recuperar(a):
 
 def resumen(a,d,codigo):
     edificios=0
+    revisadas=con_reserva=propias=balas=sin_bolsa=0
+    hallazgos=set()
     muestras=extras=con_acp=cartuchos=observaciones=vivos=cubiertos=techo=0
     excepciones={}
     error_motor=False
@@ -112,6 +114,18 @@ def resumen(a,d,codigo):
                                 cubiertos+=int(estados[2])
                                 techo+=int(estados[3])
                         if '[MongeBotin]' in line:
+                            recurso=re.search(r'\[MongeBotin\] Hallazgo (\w+)',line)
+                            if recurso:
+                                hallazgos.add(recurso[1])
+                                continue
+                            reparto=re.search(r'Extras (\d+) Cartuchos (\d+) Propia ([01])',line)
+                            if reparto:
+                                revisadas+=1
+                                extras+=int(reparto[1])
+                                con_reserva+=int(reparto[2])>0
+                                propias+=int(reparto[3])
+                                balas+=int(reparto[2])
+                                continue
                             nuevo=re.search(r'Extras (\d+) ACP (\d+)',line)
                             if nuevo:
                                 muestras+=1
@@ -123,7 +137,7 @@ def resumen(a,d,codigo):
                             if carga and int(carga[2])>0:
                                 if 4*int(carga[1])>=int(carga[2]): suficientes+=1
                                 else: escasos+=1
-                            elif 'Sin capacidad' in line: escasos+=1
+                            elif 'Sin capacidad' in line: sin_bolsa+=1
                             else: avisos+=1
                         relevos+='[MongeRelevo] Origen liberado' in line
                         edificios+='[MongeIman] Objetivo de edificio' in line
@@ -160,8 +174,9 @@ def resumen(a,d,codigo):
     inicio=datetime.fromtimestamp(d['inicio']).strftime('%d/%m/%Y · %H:%M:%S')
     fin='Fin no observado · informe recuperado, datos parciales'
     if codigo is not None:
-        minutos,seg=divmod(max(0,int(time.time()-d['inicio'])),60)
-        fin=f'{minutos} min {seg:02} s · código de salida {codigo}'
+        minutos,seg=divmod(max(0,duracion),60)
+        cierre=datetime.fromtimestamp(d['inicio']+max(0,duracion))
+        fin=f'{minutos} min {seg:02} s · código de salida {codigo} · Fin {cierre:%d/%m/%Y %H:%M:%S}'
     r=['MONGECO-OP    /    '+inicio,fin,d['perfil'],'','RENDIMIENTO DEL SERVIDOR']
     if fps:
         media=sum(fps)/len(fps)
@@ -184,11 +199,17 @@ def resumen(a,d,codigo):
     for k in ['IA vivas','Patrullas']+sorted(set(picos)-{'IA vivas','Patrullas'}):
         r.append(f"{k}    {picos.get(k,'sin muestras')}")
     r.extend(['','BOTÍN Y REGRESO · registros script',
+              f'IA con inventario · {revisadas}   Extras · {extras}   Tipos de suministros · {len(hallazgos)}' if revisadas else
               f'IA revisadas con inventario · {muestras}   Extras · {extras}   Con .45 ACP · {con_acp} ({cartuchos} cartuchos)' if muestras else
-              f'Medición anterior · IA con al menos el 25 % · {suficientes}   Por debajo · {escasos}' if suficientes+escasos else 'Botín sin muestras',
+              f'Medición anterior · IA con al menos el 25 % · {suficientes}   Por debajo · {escasos+sin_bolsa}' if suficientes+escasos else 'Botín sin muestras',
               f'Avisos de suministros · {avisos}',
               f'Orígenes liberados tras bajas · {relevos}   Patrullas atraídas a zonas imán · {atraidas}   Destinos de edificio · {edificios}',
               f'Regresos aceptados · {regresos}   Sin puesto seguro · {sin_puesto}'])
+    if sin_bolsa:
+        r.append(f'IA sin espacio de inventario utilizable · {sin_bolsa}')
+    if revisadas:
+        r.extend([f'IA con munición extra · {con_reserva}   Reserva propia · {propias}   Cartuchos añadidos · {balas}',
+                  'Suministros añadidos · '+(', '.join(sorted(hallazgos)) or 'ninguno')])
     if observaciones:
         r.extend(['','ESTADO DE LAS PATRULLAS',
                   f'{observaciones} lecturas · {vivos} observaciones de IA vivas · En cobertura · {cubiertos} · Bajo techo · {techo}',
@@ -244,6 +265,28 @@ def finalizar(a,d,codigo):
     return nombre
 
 
+def etiqueta(p):
+    """Los informes antiguos solo guardan el inicio y la duración."""
+    try:
+        inicio=datetime.strptime(p.stem[:19],'%Y-%m-%d_%H-%M-%S')
+        with p.open(encoding='utf-8-sig') as f:
+            f.readline(512)
+            linea=f.readline(512)
+        base=f'{inicio:%d/%m/%Y}   ·   Inicio {inicio:%H:%M:%S}'
+        explicito=re.search(r'Fin (\d\d/\d\d/\d{4} \d\d:\d\d:\d\d)',linea)
+        tiempo=re.match(r'(\d+) min (\d+) s\b',linea)
+        if explicito:
+            fin=datetime.strptime(explicito[1],'%d/%m/%Y %H:%M:%S')
+        elif tiempo:
+            fin=inicio+timedelta(minutes=int(tiempo[1]),seconds=int(tiempo[2]))
+        else:
+            return base+'   ·   Fin no observado'
+        formato='%H:%M:%S' if fin.date()==inicio.date() else '%d/%m/%Y %H:%M:%S'
+        return base+'   ·   Fin '+fin.strftime(formato)
+    except (OSError,ValueError,OverflowError):
+        return p.stem
+
+
 def mostrar(parent,a):
     archivos=sorted(carpeta(a).glob('????-??-??_*.txt'),reverse=True)
     if not archivos:
@@ -252,7 +295,7 @@ def mostrar(parent,a):
     top=tk.Toplevel(parent)
     top.title('Informes de sesión · MongeCo-op')
     top.transient(parent)
-    elegir=ttk.Combobox(top,state='readonly',values=[p.stem[:-7].replace('_','   ·   ') for p in archivos])
+    elegir=ttk.Combobox(top,state='readonly',values=[etiqueta(p) for p in archivos])
     elegir.pack(fill='x',padx=14,pady=10)
     visor=ScrolledText(top,width=78,height=23,wrap='word',font=('Segoe UI',11),
                        bg='#f6f5ee',fg='#163034',padx=15,pady=12)

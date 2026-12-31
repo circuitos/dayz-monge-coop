@@ -323,7 +323,20 @@
         return null;
     }
 
-    bool MongeReserva(Weapon_Base arma, array<EntityAI> bolsas)
+    Magazine MongeMunicion(array<EntityAI> bolsas, string tipo)
+    {
+        if (tipo == "")
+            return null;
+        Magazine repuesto = Magazine.Cast(MongeGuardar(bolsas, tipo));
+        if (repuesto)
+        {
+            int maximo = repuesto.GetAmmoMax();
+            repuesto.ServerSetAmmoCount(Math.RandomIntInclusive(Math.Ceil(maximo * 0.5), maximo));
+        }
+        return repuesto;
+    }
+
+    Magazine MongeReserva(Weapon_Base arma, array<EntityAI> bolsas)
     {
         string tipo;
         Magazine actual = arma.GetMagazine(0);
@@ -338,15 +351,61 @@
             if (sueltas.Count())
                 tipo = sueltas[sueltas.GetRandomIndex()];
         }
-        if (tipo == "")
+        return MongeMunicion(bolsas, tipo);
+    }
+
+    Magazine MongeReservaPropia(eAIBase bot, array<EntityAI> bolsas)
+    {
+        array<EntityAI> objetos = new array<EntityAI>;
+        bot.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, objetos);
+        EntityAI manos = bot.GetHumanInventory().GetEntityInHands();
+        if (manos && objetos.Find(manos) == -1)
+            objetos.InsertAt(manos, 0);
+        foreach (EntityAI elemento: objetos)
         {
-            return false;
+            Weapon_Base arma = Weapon_Base.Cast(elemento);
+            if (!arma || arma.IsRuined())
+                continue;
+            Magazine reserva = MongeReserva(arma, bolsas);
+            if (reserva)
+                return reserva;
         }
-        Magazine repuesto = Magazine.Cast(MongeGuardar(bolsas, tipo));
-        if (!repuesto)
+        return null;
+    }
+
+    // Historial común de suplementos colocados. La munición se sortea aparte.
+    ref array<string> m_MongeRecientes = new array<string>;
+
+    bool MongeHallazgo(eAIBase bot, array<EntityAI> bolsas, string tipo)
+    {
+        ItemBase objeto = MongeGuardar(bolsas, tipo);
+        if (!objeto && tipo == "BaseballBat")
+            objeto = ItemBase.Cast(bot.GetInventory().CreateAttachment(tipo));
+        if (!objeto)
             return false;
-        int maximo = repuesto.GetAmmoMax();
-        repuesto.ServerSetAmmoCount(Math.RandomIntInclusive(Math.Ceil(maximo * 0.3), Math.Ceil(maximo * 0.8)));
+        if (tipo == "Canteen" || tipo == "WaterBottle")
+        {
+            objeto.SetLiquidType(LIQUID_WATER);
+            objeto.SetQuantityMax();
+            objeto.RemoveAllAgents();
+        }
+        Edible_Base carne = Edible_Base.Cast(objeto);
+        if (carne && carne.IsMeat())
+        {
+            if (carne.GetFoodStage())
+            {
+                carne.ChangeFoodStage(FoodStageType.DRIED);
+                carne.ResetCookingTime();
+            }
+            if (!carne.IsFoodDried())
+            {
+                GetGame().ObjectDelete(carne);
+                return false;
+            }
+        }
+        m_MongeRecientes.Insert(tipo);
+        if (m_MongeRecientes.Count() > 12)
+            m_MongeRecientes.RemoveOrdered(0);
         return true;
     }
 
@@ -361,72 +420,57 @@
         }
         int extras = 0;
         int balas = 0;
-        int perfil = Math.RandomInt(0, 5);
-        // Una sola tirada de munición. El .45 es recuperable aunque la IA porte otro calibre.
+        int propia = 0;
         int municion = Math.RandomInt(0, 100);
-        if (municion < 25)
+        Magazine reserva;
+        if (municion < 70)
         {
-            Magazine caja = Magazine.Cast(MongeGuardar(bolsas, "Ammo_45ACP"));
-            if (caja)
-            {
-                balas = Math.Min(caja.GetAmmoMax(), Math.RandomIntInclusive(8, 18));
-                caja.ServerSetAmmoCount(balas);
-                extras++;
-            }
+            reserva = MongeReservaPropia(bot, bolsas);
+            if (reserva)
+                propia = 1;
         }
-        else if (municion < 75)
+        if (!reserva && municion < 95)
         {
-            array<EntityAI> objetos = new array<EntityAI>;
-            bot.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, objetos);
-            EntityAI manos = bot.GetHumanInventory().GetEntityInHands();
-            if (manos && objetos.Find(manos) == -1)
-                objetos.InsertAt(manos, 0);
-            foreach (EntityAI elemento: objetos)
-            {
-                Weapon_Base arma = Weapon_Base.Cast(elemento);
-                if (arma && !arma.IsRuined() && MongeReserva(arma, bolsas))
-                {
-                    extras++;
-                    break;
-                }
-            }
+            TStringArray calibres = {"Ammo_22","Ammo_380","Ammo_9x19","Ammo_45ACP","Ammo_357","Ammo_545x39","Ammo_556x45","Ammo_762x39","Ammo_308Win","Ammo_762x54","Ammo_9x39","Ammo_12gaPellets","Ammo_12gaSlug"};
+            reserva = MongeMunicion(bolsas, calibres[calibres.GetRandomIndex()]);
+        }
+        if (reserva)
+        {
+            extras++;
+            balas = reserva.GetAmmoCount();
         }
 
-        TStringArray comida = {"TunaCan","SardinesCan","Zagorky","PeachesCan","Honey","SpaghettiCan","BakedBeansCan","SodaCan_Kvass"};
-        TStringArray taller = {"SewingKit","DuctTape","LeatherSewingKit","WeaponCleaningKit","EpoxyPutty","Wrench"};
-        TStringArray salud = {"BandageDressing","DisinfectantSpray","Heatpack","Rag","PurificationTablets","VitaminBottle"};
-        TStringArray monte = {"HuntingKnife","Compass","Flashlight","Rope","CanOpener","Matchbox","Battery9V","PetrolLighter","ChernarusMap","KitchenKnife","Binoculars"};
-        TStringArray lote = comida;
-        if (perfil == 1)
-            lote = taller;
-        else if (perfil == 2)
-            lote = salud;
-        else if (perfil == 3)
-            lote = monte;
-        else if (perfil == 4)
+        TStringArray lote = {
+            "TunaCan","SardinesCan","PeachesCan","SpaghettiCan","BakedBeansCan","DogFoodCan","CatFoodCan","BrisketSpread","Pate","Pajka","PorkCan","TacticalBaconCan",
+            "Honey","Zagorky","ZagorkyChocolate","ZagorkyPeanuts","Crackers","SaltyMix","Marmalade","Rice","PowderedMilk",
+            "Apple","Plum","Pear","GreenBellPepper","Tomato","Zucchini","Potato","BoletusMushroom",
+            "CowSteakMeat","BoarSteakMeat","DeerSteakMeat","GoatSteakMeat","PigSteakMeat",
+            "Canteen","WaterBottle","SodaCan_Kvass","SodaCan_Cola","SodaCan_Pipsi","SodaCan_Spite",
+            "SewingKit","DuctTape","LeatherSewingKit","WeaponCleaningKit","EpoxyPutty","Wrench","BaseballBat",
+            "BandageDressing","DisinfectantAlcohol","DisinfectantSpray","IodineTincture","Heatpack","Rag","PurificationTablets","VitaminBottle",
+            "HuntingKnife","Compass","Flashlight","Rope","CanOpener","Matchbox","Battery9V","PetrolLighter","ChernarusMap","KitchenKnife","Binoculars"
+        };
+        foreach (string reciente: m_MongeRecientes)
         {
-            ItemBase bebida = MongeGuardar(bolsas, "Canteen");
-            if (!bebida)
-                bebida = MongeGuardar(bolsas, "WaterBottle");
-            if (bebida)
-            {
-                bebida.SetLiquidType(LIQUID_WATER);
-                bebida.SetQuantityMax();
-                bebida.RemoveAllAgents();
-                extras++;
-            }
+            int previo = lote.Find(reciente);
+            if (previo >= 0)
+                lote.Remove(previo);
         }
-        int cantidad = 1;
-        if (Math.RandomInt(0, 100) < 25)
-            cantidad++;
-        if (perfil == 4)
-            cantidad--;
-        for (int i = 0; i < cantidad; i++)
+        int objetivo = 1;
+        if (Math.RandomInt(0, 100) < 10)
+            objetivo++;
+        int colocados = 0;
+        for (int intento = 0; intento < 4 && colocados < objetivo && lote.Count() > 0; intento++)
         {
             int indice = lote.GetRandomIndex();
-            if (MongeGuardar(bolsas, lote[indice]))
-                extras++;
+            string tipo = lote[indice];
             lote.Remove(indice);
+            if (MongeHallazgo(bot, bolsas, tipo))
+            {
+                colocados++;
+                extras++;
+                Print("[MongeBotin] Hallazgo " + tipo);
+            }
         }
-        Print("[MongeBotin] Extras " + extras.ToString() + " ACP " + balas.ToString());
+        Print("[MongeBotin] Extras " + extras.ToString() + " Cartuchos " + balas.ToString() + " Propia " + propia.ToString());
     }

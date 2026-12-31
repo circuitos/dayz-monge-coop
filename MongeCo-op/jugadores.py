@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import equipo
 
-VERSION='1.15'
+VERSION='1.16'
 PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
 COMUN='Usar equipo común'
 DMR='Alex Lobo Solitario · DMR'

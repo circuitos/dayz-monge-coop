@@ -58,7 +58,7 @@ def editor(parent,mission,fields,accept):
     top.grab_set()
 
 def produccion(w):
-    w.title('MongeCo-op 1.15   /   PRODUCCIÓN · servidor real')
+    w.title('MongeCo-op 1.16   /   PRODUCCIÓN · servidor real')
     w.configure(bg='#132e32')
     w.option_add('*Font',('Segoe UI',10))
     w.columnconfigure(0,weight=1)
@@ -232,7 +232,7 @@ def produccion(w):
         rows=pf.filas(d['level'],d.get('ia'),d.get('mapa'))
         cambios=pf.diferencias(a.settings(),d)
         if a.mision_pendiente():
-            cambios+='\nAplicar actualizará la misión a 1.15.'
+            cambios+='\nAplicar actualizará la misión a 1.16.'
         if not a.reloj_coincide(diurno.get()):
             if cambios=='Sin diferencias de juego.': cambios=''
             cambios+='\nSe actualizará el reloj de arranque del servidor.'
@@ -400,7 +400,7 @@ def produccion(w):
 
 def main():
     root=tk.Tk()
-    root.title('MongeCo-op 1.15   /   Desarrollo')
+    root.title('MongeCo-op 1.16   /   Desarrollo')
     def cambiar():
         if not messagebox.askyesno('Cambiar a Producción',
                 'Producción accede a Steam y permite modificar una instalación real y arrancar DayZ Server. '

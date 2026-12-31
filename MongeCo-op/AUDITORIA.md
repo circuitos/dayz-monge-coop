@@ -1,3 +1,13 @@
+# MongeCo-op 1.16 · Variedad y munición
+
+Se retira el sorteo específico de .45 ACP. Una tirada de 0 a 99 decide entre intentar una reserva del arma (0–69), elegir uno de 13 tipos de munición suelta con pesos iguales (70–94) o no añadir munición (95–99). Si la primera opción falla, se intenta la segunda una sola vez. Las reservas se llenan entre el 50 y el 100 % de su capacidad. El límite es una reserva por IA.
+
+Cada IA con espacio de carga intenta añadir un suministro y en un 10 % de las ocasiones un segundo. Se excluyen del catálogo los últimos doce suministros colocados en esta ejecución y cada extracción se retira de la lista local. Hay cuatro intentos como máximo. No se añaden mochilas. El bate puede ocupar un anclaje libre si no cabe en la carga. Para la carne se usa FoodStageType.DRIED como en Cooking.SmokeItem de DayZ. Si el estado no se confirma se retira la pieza recién creada. No se altera el equipo humano.
+
+Los informes nuevos muestran cartuchos añadidos y clases de suministros. Se conserva la lectura del formato ACP anterior. La lista muestra la hora de fin observada por el panel. En informes anteriores se calcula sumando la duración al inicio. Una sesión recuperada sin duración no recibe una hora inventada. No se modifican archivos históricos.
+
+Comprobaciones sin interfaz de catálogo, generación de misión, informes antiguos y nuevos y sesiones que cruzan medianoche. Falta validar en DayZ la compilación, la cantidad y variedad recuperadas, el estado de la carne y la colocación del bate. Sigue O de PRIMERO-LUNA.txt.
+
 # MongeCo-op 1.15 · Patrullas y suministros
 
 La sesión anterior registraba excepciones en los cuatro bucles que recorrían directamente las listas devueltas por eAIBase.eAI_GetAll y eAIGroup.GetAll. La misión guarda cada lista en una variable, comprueba su existencia y recorre índices. Para elegir una patrulla guarda identificadores y vuelve a resolver el grupo. La hipótesis se debe verificar en DayZ. No se conoce la causa del fallo de memoria al cerrar el proceso.

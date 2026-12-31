@@ -875,7 +875,7 @@ class Pruebas(unittest.TestCase):
         a.apply('Equilibrado',True,True)
         codigo=path.read_text('utf8')
         self.assertEqual(codigo.count('void MongePatrullas()'),1)
-        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','Ammo_45ACP','Math.RandomIntInclusive(8, 18)','m_MongeRevisados.Find(bot)','bebida.RemoveAllAgents','lote >= 4'):
+        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','Ammo_45ACP','Math.Ceil(maximo * 0.5)','m_MongeRevisados.Find(bot)','objeto.RemoveAllAgents','lote >= 4'):
             self.assertIn(t,codigo)
         clases=set(re.findall(r'"([A-Za-z0-9_]+)"',(pf.BASE/'botin.c').read_text('utf8')))-{'Back','Monge113_'}
         self.assertGreater(len(clases),30)
@@ -915,13 +915,64 @@ class Pruebas(unittest.TestCase):
     def test_limites_suministros(self):
         import perfiles as pf
         c=(pf.BASE/'botin.c').read_text('utf8')
-        for viejo in ('foreach (eAIBase bot: eAIBase.eAI_GetAll()', 'foreach (eAIGroup grupo: eAIGroup.GetAll()', 'GetItemSize(', 'MongeOcupado', 'CreateAttachment(', 'i < 64'):
+        for viejo in ('foreach (eAIBase bot: eAIBase.eAI_GetAll()', 'foreach (eAIGroup grupo: eAIGroup.GetAll()', 'GetItemSize(', 'MongeOcupado', 'TaloonBag_Green', 'i < 64'):
             self.assertNotIn(viejo,c)
-        for actual in ('if (!agentes)','if (!grupos)','m_MongeViajeros.Count() >= 1','m_MongePulso % 120','GetGroupByID','lote.Remove(indice)','municion < 25','else if (municion < 75','MongeObservar','bot.m_eAI_IsInCover','IsUnderRoof(bot)','Expansion_IsEnterable()', 'ExcludedRoamingBuildings','eAI_GetRoamingPosition(origen)'):
+        for actual in ('if (!agentes)','if (!grupos)','m_MongeViajeros.Count() >= 1','m_MongePulso % 120','GetGroupByID','lote.Remove(indice)','municion < 70','!reserva && municion < 95','MongeObservar','bot.m_eAI_IsInCover','IsUnderRoof(bot)','Expansion_IsEnterable()', 'ExcludedRoamingBuildings','eAI_GetRoamingPosition(origen)'):
             self.assertIn(actual,c)
         barra=(pf.BASE/'atajos.c').read_text('utf8')
         self.assertIn('barra.Resize(8)',barra)
         self.assertIn('i < 8 && i < huecos',barra)
+
+    def test_botin_116(self):
+        import perfiles as pf,re
+        c=(pf.BASE/'botin.c').read_text('utf8')
+        def lista(nombre):
+            bloque=re.search(r'TStringArray '+nombre+r' = \{([^}]+)',c)[1]
+            return re.findall(r'"(\w+)"',bloque)
+        calibres,lote=lista('calibres'),lista('lote')
+        self.assertEqual(len(calibres),len(set(calibres)))
+        self.assertEqual(len(set(calibres)),13)
+        self.assertEqual(c.count('Ammo_45ACP'),1)
+        self.assertIn('Ammo_45ACP',calibres)
+        self.assertIn('calibres[calibres.GetRandomIndex()]',c)
+        self.assertEqual(len(lote),len(set(lote)))
+        self.assertEqual(len(lote),66)
+        for x in ('BrisketSpread','DogFoodCan','DisinfectantAlcohol','DisinfectantSpray','Pear','BaseballBat','CowSteakMeat'):
+            self.assertIn(x,lote)
+        for destino in (CE,CE.parent/'dayzOffline.enoch'):
+            if (destino/'db/types.xml').is_file():
+                self.assertFalse(set(lote+calibres)-set(e.catalog(destino)))
+        for x in ('ChangeFoodStage(FoodStageType.DRIED)','!carne.IsFoodDried()', 'm_MongeRecientes.Count() > 12',
+                  'm_MongeRecientes.RemoveOrdered(0)','lote.Find(reciente)','intento < 4','tipo == "BaseballBat"'):
+            self.assertIn(x,c)
+        self.assertEqual(c.count('CreateAttachment('),1)
+
+    def test_informe_116(self):
+        import informes
+        a=self.a
+        d=informes.preparar(a)
+        datos='[MongeBotin] Hallazgo Apple\n'*2+'[MongeBotin] Hallazgo DogFoodCan\n[MongeBotin] Extras 3 Cartuchos 15 Propia 1\n[MongeBotin] Extras 2 Cartuchos 10 Propia 0\n'
+        (a.profile/'script_1.log').write_text(datos,encoding='utf8')
+        t=informes.resumen(a,d,0)
+        for x in ('Tipos de suministros · 2','Extras · 5','Reserva propia · 1','Cartuchos añadidos · 25','Apple, DogFoodCan'):
+            self.assertIn(x,t)
+        self.assertNotIn('.45 ACP',t)
+
+    def test_horas_informes(self):
+        import informes
+        p=self.a.s/'2026-12-31_02-09-43-471278.txt'
+        p.write_text('cabecera\n70 min 59 s · código de salida 1',encoding='utf8')
+        self.assertIn('Inicio 02:09:43   ·   Fin 03:20:42',informes.etiqueta(p))
+        p.write_text('cabecera\nFin no observado · informe recuperado',encoding='utf8')
+        self.assertIn('Fin no observado',informes.etiqueta(p))
+        p=self.a.s/'2026-12-31_23-59-00-000000.txt'
+        p.write_text('cabecera\n2 min 00 s · código de salida 0',encoding='utf8')
+        self.assertIn('Fin 01/01/2027 00:01:00',informes.etiqueta(p))
+        d=informes.preparar(self.a)
+        with patch('informes.time.time',return_value=d['inicio']+77):
+            ruta=informes.carpeta(self.a)/informes.finalizar(self.a,d,0)
+        fin=informes.datetime.fromtimestamp(d['inicio']+77)
+        self.assertTrue(informes.etiqueta(ruta).endswith(fin.strftime('%H:%M:%S')))
 
     def test_informe_115(self):
         import informes
