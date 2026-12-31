@@ -2,9 +2,11 @@
 
 Panel en español para preparar y administrar una partida privada de DayZ con Expansion AI en Chernarus o Livonia. Permite simular ajustes en **Desarrollo** y aplicarlos desde el PC anfitrión en **Producción**.
 
-**[Descargar MongeCo-op 1.21 ES](entregas/MongeCo-op-1.21-ES.zip)** · [Cambios y pruebas](MongeCo-op/AUDITORIA.md) · [Versiones anteriores](entregas/)
+**[Descargar MongeCo-op 1.21.1 ES](entregas/MongeCo-op-1.21.1-ES.zip)** · [Cambios y pruebas](MongeCo-op/AUDITORIA.md) · [Versiones anteriores](entregas/)
 
-ZIP verificado por CRC. Sus 53 archivos coinciden con el contenido del repositorio. SHA-256 `5020b4d9f2a316a1b606edef45118ad2040df2f34bc15a5b2634ae37dd52a37b`.
+ZIP verificado por CRC. Sus 53 archivos coinciden con el contenido del repositorio. SHA-256 `6ee1de6df1e708b1e2ae4ec3159470e09e46054fca2c43e45b10b0ac2ece97bd`.
+
+La 1.21.1 corrige el error de validación de la ranura de cinturón (`Hips`). Claux Survival Hunter incluye dos latas de beicon y una cantimplora llena para las nuevas vidas.
 
 ## Empezar
 
@@ -45,5 +47,3 @@ python -m zipfile -l $zip
 
 3. Verifica una única raíz `MongeCo-op/`, el contenido contra Git y los CRC. Extrae en una carpeta vacía, prueba esa copia y registra las comprobaciones y lo pendiente.
 4. Actualiza la descarga y su SHA-256 en esta página. Guarda el ZIP y el README en Git y comprueba el commit publicado.
-
-
