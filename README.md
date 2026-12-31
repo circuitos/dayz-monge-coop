@@ -1,12 +1,22 @@
-# MongeCo-op 1.13
+# MongeCo-op 1.14
 
 Abre [la guía](MongeCo-op/LEEME.html) en el navegador. Consulta [auditoría, cambios y pruebas](MongeCo-op/AUDITORIA.md). El panel abre siempre en **Desarrollo**, con simulación local sin Steam ni servidor. Solo en el PC anfitrión elige **Pasar a Producción…** para administrar la instalación real.
 
-Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 50 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
+Las pruebas de modos se ejecutan con `py -3 -B pruebas_modos.py`. Para las pruebas de regresión usa `py -3 -B pruebas.py RUTA_DE_LA_MISION_OFICIAL`. Por defecto se ejecutan 53 pruebas sin ventanas. Añade `--interfaz` a ambos comandos solo fuera de una partida para incluir las doce pruebas gráficas. La prueba de Livonia necesita `dayzOffline.enoch` junto a la misión indicada. Si el lanzador py no está disponible, utiliza el ejecutable de Python 3.12. Sigue pendiente la validación real en el anfitrión.
 
 [Protocolo de Luna](MongeCo-op/PRIMERO-LUNA.txt) · [Perfiles de ejemplo](MongeCo-op/Configuraciones). Actualiza siempre en la carpeta activa de Panel.pyw según PRIMERO-LUNA.txt. Una actualización del panel no necesita volver a preparar una misión existente. Para compartir una partida envía solo el JSON exportado.
 
 [Tutorial de IA rondadora](MongeCo-op/Guia-IA-rondadora.pdf) · [Ejercicio resuelto](MongeCo-op/Ejemplos/Frontera-Guardias.json)
+
+## Lobo Solitario y accesos rápidos · 1.14
+
+[Descargar la distribución](entregas/MongeCo-op-1.14-ES.zip) · [Alex como anfitrión](MongeCo-op/Ejemplos/Alex-CQC.json) · [Dúo con Claux](MongeCo-op/Ejemplos/Duo-CQC.json) · [Mensaje para Luna](MongeCo-op/Prompt-ChatGPT.txt)
+
+VSD, DMR y CQC equipan mochila de asalto verde, casco táctico, masilla epoxi y una pila de 9 V suelta además de las montadas. CQC combina AUR AX con ATOG 6×48 y silenciador (60 montadas y dos reservas de 30) y USG-45 con Combat Sights, pila y silenciador (25 montadas y dos reservas de 25). Lleva 40 cartuchos sueltos de 5,56 y 50 de .45. Comprueba las recámaras.
+
+**Atajos 1–7** se activa por defecto al aplicar. En cada vida humana nueva solicita 1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS y 7 comida según los objetos y huecos disponibles. Una reconexión conserva la distribución manual. Verifica los accesos en el cliente según M de PRIMERO-LUNA.txt.
+
+Los ejemplos completos seleccionan Perímetro de Guerra en Chernarus. Para conservar una instalación, con el servidor parado pulsa Comprobar, exporta el perfil y cambia solo Por jugador y Atajos. Revisa y aplica con copia. Para una prueba individual independiente sigue la primera instalación de la guía, usa Alex-CQC y pon tu SteamID64 solo en la plaza Anfitrión de Producción. Conecta en local a `127.0.0.1:2302` con los cuatro mods. No necesitas abrir el router. La partida de Claudio sigue en su ordenador.
 
 ## Presión constante y Livonia · 1.13
 
@@ -113,7 +123,7 @@ Para conservar las patrullas instaladas usa **Comprobar** y edita únicamente **
 
 ## Colaboración
 
-Descarga el [paquete completo 1.13](entregas/MongeCo-op-1.13-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
+Descarga el [paquete completo 1.14](entregas/MongeCo-op-1.14-ES.zip) para actualizar el panel desde PRIMERO-LUNA.txt. Para desarrollar clona el repositorio en una carpeta independiente, actualiza main con git pull --ff-only y trabaja en una rama por cambio. Prueba en Desarrollo y abre una solicitud de incorporación. Mantén fuera de Git las instalaciones, las cuentas, los registros, el ZIP de diagnóstico y las copias del mundo. Nunca instales el repositorio completo en DayZServer.
 
 El historial público empieza en 1.8. Los paquetes privados anteriores y la capa opcional de senderismo quedan fuera de GitHub. El panel detecta esa capa si ya existe en Cartografia. No subas ramas privadas ni todas las etiquetas a la vez.
 
@@ -123,7 +133,7 @@ En Desarrollo pulsa **Por jugador…** y configura hasta cinco plazas. El ejempl
 
 En Producción, con el servidor parado, pulsa **Comprobar** antes de editar. En **Por jugador…** elige la plaza de cada uno, escribe su SteamID64 decimal de 17 cifras y selecciona su equipo. Las plazas son etiquetas fijas, independientes del orden de entrada. Las cuentas se asignan manualmente. Elige **Aceptar asignaciones** y **3 Aplicar**. Revisa las diferencias, acepta la copia y arranca. Las vidas existentes conservan el inventario. No hace falta borrar la partida.
 
-Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común, desactivar el inicio conjunto y elegir Sin patrullas se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
+Cada plaza admite Vanilla, conjuntos predefinidos y un diseño personalizado. Al elegir **Usar equipo común** hereda el conjunto general. Al volver todas las plazas al equipo común, desactivar Atajos e inicio conjunto y elegir Sin patrullas se recupera el init.c anterior y la vía nativa de DayZ. Importar otro perfil reemplaza todas las asignaciones de equipo, pero conserva las cuentas locales. El JSON exportado no incluye identificadores. No compartas la misión generada, identidades.json ni las copias.
 
 ## Informes y partidas nuevas
 
@@ -139,9 +149,9 @@ En ambos modos pulsa Mapa para editar orígenes por fila. Consulta [cartografía
 
 Cada versión, incluidas las candidatas y las correcciones, debe incluir un ZIP completo listo para extraer en `entregas/MongeCo-op-<versión>-ES.zip`. Guarda el ZIP en Git junto con la documentación de la entrega. Conserva los paquetes públicos anteriores y asigna una versión nueva si cambia su contenido.
 
-**Paquete actual** · [MongeCo-op 1.13 ES](entregas/MongeCo-op-1.13-ES.zip)
+**Paquete actual** · [MongeCo-op 1.14 ES](entregas/MongeCo-op-1.14-ES.zip)
 
-Se ha comprobado el CRC de los 43 archivos y su igualdad byte a byte con Git. Desde una extracción limpia se superaron 55 pruebas de regresión y 7 de aislamiento con Python 3.12 en Linux, incluidas las 12 gráficas en una pantalla virtual. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `91bea4c29912a71da0de633c63ace4b9080a0e4e3d75047635f0b5ed1c2fb4b6`.
+Se ha comprobado el CRC de los 46 archivos y su correspondencia con Git, normalizando los finales de línea de Windows. Desde una extracción limpia se superaron 49 pruebas de regresión y 4 de aislamiento con Python 3.12 sin abrir ventanas. Se omitieron las 12 gráficas. La regresión usa Central Economy 7d5a029, con Chernarus y Livonia. No se ha compilado el script Enforce ni se ha ejecutado el servidor real. SHA-256 del ZIP `c87e32bd9c38c5bd5eeb1f1b1effbf0cb97cd6f71c6e6364171e41d39f03307a`.
 
 ### Preparar una entrega
 
@@ -149,7 +159,7 @@ Se ha comprobado el CRC de los 43 archivos y su igualdad byte a byte con Git. De
 2. Guarda en un commit los archivos de la versión. Desde la raíz del repositorio ejecuta el siguiente ejemplo de PowerShell con la versión que corresponda.
 
 ```powershell
-$version = '1.12.1'
+$version = '1.14.1'
 $zip = "entregas/MongeCo-op-$version-ES.zip"
 if (Test-Path -LiteralPath $zip) { throw 'Esta entrega ya existe. Usa una versión nueva.' }
 git archive --format=zip --output=$zip HEAD -- MongeCo-op/
