@@ -62,7 +62,9 @@ def perimetro(nivel):
             r['hasta']=1550
         if fac=='Guards':
             r['conducta'].update(puesto='Mantener posición',Speed='STATIC')
-        acudir(r,800)
+        # Menos convergencia sobre el primer disparo. Se conserva el recorrido local de Expansion.
+        if rol in ia19.PERIMETROS:
+            ia19.discreta(r)
         rows.append(r)
     return rows
 

@@ -55,6 +55,10 @@ def recuperar(a):
 
 
 def resumen(a,d,codigo):
+    edificios=0
+    muestras=extras=con_acp=cartuchos=observaciones=vivos=cubiertos=techo=0
+    excepciones={}
+    error_motor=False
     suficientes=escasos=avisos=regresos=sin_puesto=relevos=atraidas=0
     fps=[]
     ram_rpt=0
@@ -84,6 +88,8 @@ def resumen(a,d,codigo):
                 for raw in f:
                     line=raw.decode('utf8','ignore')
                     if rpt:
+                        if '(F): Crashed' in line:
+                            error_motor=True
                         leido=leido or ('Load existing setting file:' in line and 'AIPatrolSettings.json' in line)
                         if re.search(r'\(E\):|Can.t compile|Cannot open file|Failed to load',line,re.I):
                             fallos+=1
@@ -94,7 +100,25 @@ def resumen(a,d,codigo):
                             fps.append(float(m[1].replace(',','.')))
                         continue
                     if p.name.lower().startswith('script'):
+                        funcion=re.match(r"^\s*Function:\s*'(Monge[A-Za-z]+)'",line)
+                        if funcion:
+                            nombre=funcion[1]
+                            excepciones[nombre]=excepciones.get(nombre,0)+1
+                        if '[MongeTactica]' in line:
+                            estados=re.search(r'Vivas (\d+) cubiertas (\d+) techo (\d+)',line)
+                            if estados:
+                                observaciones+=1
+                                vivos+=int(estados[1])
+                                cubiertos+=int(estados[2])
+                                techo+=int(estados[3])
                         if '[MongeBotin]' in line:
+                            nuevo=re.search(r'Extras (\d+) ACP (\d+)',line)
+                            if nuevo:
+                                muestras+=1
+                                extras+=int(nuevo[1])
+                                con_acp+=int(nuevo[2])>0
+                                cartuchos+=int(nuevo[2])
+                                continue
                             carga=re.search(r'Casillas (\d+)/(\d+)',line)
                             if carga and int(carga[2])>0:
                                 if 4*int(carga[1])>=int(carga[2]): suficientes+=1
@@ -102,6 +126,7 @@ def resumen(a,d,codigo):
                             elif 'Sin capacidad' in line: escasos+=1
                             else: avisos+=1
                         relevos+='[MongeRelevo] Origen liberado' in line
+                        edificios+='[MongeIman] Objetivo de edificio' in line
                         atraidas+='[MongeIman] Patrulla en ruta' in line
                         if '[MongeInicio] Regreso aceptado' in line: regresos+=1
                         if '[MongeInicio] Regreso sin puesto' in line: sin_puesto+=1
@@ -159,15 +184,28 @@ def resumen(a,d,codigo):
     for k in ['IA vivas','Patrullas']+sorted(set(picos)-{'IA vivas','Patrullas'}):
         r.append(f"{k}    {picos.get(k,'sin muestras')}")
     r.extend(['','BOTÍN Y REGRESO · registros script',
-              f'IA con al menos el 25 % · {suficientes}   Por debajo · {escasos}' if suficientes+escasos else 'Botín sin muestras',
+              f'IA revisadas con inventario · {muestras}   Extras · {extras}   Con .45 ACP · {con_acp} ({cartuchos} cartuchos)' if muestras else
+              f'Medición anterior · IA con al menos el 25 % · {suficientes}   Por debajo · {escasos}' if suficientes+escasos else 'Botín sin muestras',
               f'Avisos de suministros · {avisos}',
-              f'Orígenes liberados tras bajas · {relevos}   Patrullas atraídas a zonas imán · {atraidas}',
+              f'Orígenes liberados tras bajas · {relevos}   Patrullas atraídas a zonas imán · {atraidas}   Destinos de edificio · {edificios}',
               f'Regresos aceptados · {regresos}   Sin puesto seguro · {sin_puesto}'])
+    if observaciones:
+        r.extend(['','ESTADO DE LAS PATRULLAS',
+                  f'{observaciones} lecturas · {vivos} observaciones de IA vivas · En cobertura · {cubiertos} · Bajo techo · {techo}',
+                  'Una IA puede repetirse y estar en ambas categorías. Un techo puede ser un porche.'])
     if ram_rpt:
         r.insert(4,'Pico de memoria según RPT · %.2f GiB'%(ram_rpt/1048576))
     r.extend(['','CARGA Y DIAGNÓSTICO',
               'Lectura de AIPatrolSettings detectada' if leido else 'Lectura de AIPatrolSettings sin confirmar',
               f'Líneas de posible error en el RPT · {fallos}. Revisa el registro para conocer su causa.'])
+    if excepciones:
+        r.append(f'Excepciones MongeCo-op en script · {sum(excepciones.values())}')
+        for funcion,n in sorted(excepciones.items()):
+            r.append(f'{funcion} · {n}')
+    if error_motor:
+        r.append('El RPT registra un fallo fatal del motor del servidor.')
+    if codigo is not None and codigo & 0xFFFFFFFF == 0xC0000374:
+        r.append('0xC0000374 · Windows detectó corrupción de memoria del proceso. Causa sin determinar.')
     if fuente:
         altas,bajas,eliminadas=eventos.values()
         r.append(f'Eventos de aparición y retirada · {altas} y {bajas} ({fuente})')

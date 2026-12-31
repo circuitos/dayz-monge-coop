@@ -57,6 +57,28 @@ def modelo(rol,dificultad='Normal'):
     return dict(conducta=c,precisionMin=round(lo*factor),precisionMax=round(hi*factor),saqueo=saqueo)
 
 
+# Ruido, flanco, formación, escala, dispersión, postura y reacción en los perímetros.
+PERIMETROS={
+    'Bandido solitario':(180,140,'File',1.8,.5,'CROUCHED','JOG'),
+    'Banda organizada':(270,210,'InvVee',2.4,.35,'STANDING','JOG'),
+    'Militar':(360,300,'Vee',3.0,.2,'CROUCHED','JOG'),
+    'Mercenario':(310,260,'Column',2.6,.25,'CROUCHED','JOG'),
+    'Guardia':(180,100,'Wall',2.0,.2,'CROUCHED','JOG')
+}
+
+
+def discreta(r):
+    c=r['conducta']
+    ruido,flanco,form,escala,disp,postura,reaccion=PERIMETROS[c['rol']]
+    c.update(NoiseInvestigationDistanceLimit=ruido,MaxFlankingDistance=flanco,
+             Formation=form,FormationScale=escala,FormationLooseness=disp,
+             DefaultStance=postura,UnderThreatSpeed=reaccion)
+    if c['puesto']!='Mantener posición':
+        c['Speed']='WALK'
+    if c['rol'] in ('Bandido solitario','Banda organizada'):
+        r['saqueo']='WEAPONS | BANDAGES'
+
+
 def validar(r):
     if 'conducta' not in r: return
     c=r['conducta']

@@ -94,9 +94,9 @@ def simular(datos):
         clima = 'umbral ' + wx.find('rain/thresholds').get('min') + ' · máximo ' + wx.find('rain/limits').get('max')
     resumen = [
         terreno.nombre+' · '+datos['level']+' · '+pf.resumen(pf.filas(datos['level'],datos.get('ia'),nombre_mapa)), '', *filas, '',
-        'Botín IA · '+('objetivo 25–32 %, con una reserva de munición por arma' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
-        'Atajos al nacer · '+('1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS, 7 comida' if datos.get('atajos',True) else 'originales'),
-        'Zonas imán · '+(f"{len(terreno.imanes(datos['level'] in pf.GUERRAS))} puntos, atraen patrullas ociosas a menos de 2,5 km" if datos.get('iman',True) and ia['Patrols'] else 'sin atracción'),
+        'Botín IA · '+('hasta 3 extras, con posibilidad de .45 ACP' if datos.get('botin',True) and ia['Patrols'] else 'sin suplemento'),
+        'Atajos al nacer · '+('1 cuerpo a cuerpo, 2 corta o subfusil, 3 larga, 4 vendas, 5 brújula, 6 GPS, 7 comida, 8 cantimplora' if datos.get('atajos',True) else 'originales'),
+        'Zonas imán · '+(f"{len(terreno.imanes(datos['level'] in pf.GUERRAS))} puntos, hasta una patrulla ociosa en ruta cada 120 s, a menos de 2,5 km" if datos.get('iman',True) and ia['Patrols'] else 'sin atracción'),
         'Arranque · '+('09:00 en cada arranque' if datos.get('diurno',True) else 'Hora persistente'),
         f"Día ×{d:g}  ·  Noche ×{d*n:g}",
         f"En 10 min reales avanzan {d*10:g} min de día o {d*n*10:g} min de noche.",
@@ -318,8 +318,8 @@ def panel(root, editor, cambiar):
         fila.pack(fill='x',pady=2)
         ttk.Label(fila,text=titulo).pack(side='left')
         ttk.Entry(fila,textvariable=variables[k],width=7).pack(side='right')
-    ttk.Checkbutton(izq,text='Botín IA 25–32 %',variable=botin).pack(anchor='w')
-    ttk.Checkbutton(izq,text='Atajos 1–7 al nacer',variable=atajos).pack(anchor='w')
+    ttk.Checkbutton(izq,text='Botín IA ligero',variable=botin).pack(anchor='w')
+    ttk.Checkbutton(izq,text='Atajos 1–8 al nacer',variable=atajos).pack(anchor='w')
     ttk.Checkbutton(izq,text='Zonas imán de combate',variable=iman).pack(anchor='w')
     ttk.Checkbutton(izq,text='Arrancar a las 09:00',variable=diurno).pack(anchor='w')
     boton('Simular',probar)

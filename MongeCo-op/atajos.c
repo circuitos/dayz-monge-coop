@@ -22,6 +22,8 @@
             return 5;
         if (tipo == "GPSReceiver")
             return 6;
+        if (tipo == "Canteen")
+            return 8;
         if (tipo == "Honey" || tipo == "TunaCan" || tipo == "TacticalBaconCan" || tipo.IndexOf("Zagorky") == 0 || tipo == "BakedBeansCan" || tipo == "PeachesCan" || tipo == "SardinesCan" || tipo == "SpaghettiCan" || objeto.IsFood())
             return 7;
         if (objeto.IsMeleeWeapon() || tipo == "Hatchet")
@@ -34,7 +36,7 @@
         array<EntityAI> objetos = new array<EntityAI>;
         humano.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, objetos);
         array<EntityAI> barra = new array<EntityAI>;
-        barra.Resize(7);
+        barra.Resize(8);
         foreach (EntityAI objeto: objetos)
         {
             if (!objeto || objeto == humano || objeto.IsRuined())
@@ -47,7 +49,7 @@
         }
         int enviados = 0;
         int huecos = humano.GetQuickBarSize();
-        for (int i = 0; i < 7 && i < huecos; i++)
+        for (int i = 0; i < 8 && i < huecos; i++)
         {
             EntityAI elegido = barra[i];
             if (elegido)
@@ -56,5 +58,5 @@
                 enviados++;
             }
         }
-        Print("[MongeAtajos] Solicitudes " + enviados.ToString() + " de 7. Huecos " + huecos.ToString());
+        Print("[MongeAtajos] Solicitudes " + enviados.ToString() + " de 8. Huecos " + huecos.ToString());
     }

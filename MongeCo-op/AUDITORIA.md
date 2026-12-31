@@ -1,3 +1,13 @@
+# MongeCo-op 1.15 · Patrullas y suministros
+
+La sesión anterior registraba excepciones en los cuatro bucles que recorrían directamente las listas devueltas por eAIBase.eAI_GetAll y eAIGroup.GetAll. La misión guarda cada lista en una variable, comprueba su existencia y recorre índices. Para elegir una patrulla guarda identificadores y vuelve a resolver el grupo. La hipótesis se debe verificar en DayZ. No se conoce la causa del fallo de memoria al cerrar el proceso.
+
+El contador de casillas podía devolver cero incluso al crear objetos y mantener un bucle de hasta 64 intentos por IA. Se elimina el relleno, incluida la mochila adicional. Se conserva el equipo base de Expansion. Se elige una categoría entre cinco y se intenta añadir uno o dos artículos distintos. Una tirada independiente ofrece .45 ACP suelto (25 %), una reserva de arma propia (50 %) o ninguna (25 %). El registro cuenta extras creados antes del consumo y cartuchos .45 del suplemento específico. Un inventario lleno puede impedir la entrega.
+
+En los perímetros se conservan puntos, cupos, daño, precisión y tiempos de relevo. Se reducen las distancias para investigar ruido y la velocidad al reaccionar. Militares y mercenarios caminan agachados, con menos dispersión y límites de flanqueo de 300 y 260 m. Las bandas usan V invertida. Las zonas imán admiten una patrulla en ruta. Se revisan cada 30 s y solo se propone una salida cada 120 s. Se evita interrumpir combates y se dejan fuera solitarios y líderes bajo techo. Se busca un edificio accesible a 85 m del destino según Expansion, con alternativa en el exterior. Una orden caduca a los diez minutos si el grupo está fuera de combate. No hay coordinación nueva entre facciones. La ruta final, el uso de cobertura y el flanqueo dependen del motor.
+
+Referencias de implementación en Expansion 1.9.88, eAIGroup.FindClosestRoamingLocationPosition, BuildingBase.eAI_GetRoamingPosition y eAIBase.m_eAI_IsInCover. El chequeo de techo usa MiscGameplayFunctions.IsUnderRoof de DayZ. El informe agrega estados cada 30 s. Un porche también puede dar positivo. Repetir las mediciones en una partida según N de PRIMERO-LUNA.txt. Las pruebas sin interfaz no compilan Enforce ni reproducen el cierre del servidor.
+
 # MongeCo-op 1.14 · Lobo Solitario y accesos rápidos
 
 Los perfiles Lobo Solitario existentes apuntan al mismo nombre y reciben los cambios al volver a aplicar y nacer. CQC usa Aug, ACOGOptic_6x, M4_Suppressor y cargadores STANAG de 60 y 30. UMP45 usa PistolSuppressor, M68Optic con Battery9V y Mag_UMP_25Rnd. Se mantienen los suministros, se retiran la FX-45 y la funda en CQC y se equipa cada arma en un hombro. La pila suelta es adicional a las montadas.

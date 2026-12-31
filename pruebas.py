@@ -371,7 +371,7 @@ class Pruebas(unittest.TestCase):
             self.assertLess(codigo.index('super.OnClientNewEvent'),codigo.index('MongeAtajos(humano)'))
             for texto in ('!humano.IsAI()', 'GetQuickBarSize()', 'SetQuickBarEntityShortcut(elegido, i)', 'tecla - 1'):
                 self.assertIn(texto,codigo)
-            for i,tipo in enumerate(('Knife','UMP45_Base','Weapon_Base','BandageDressing','Compass','GPSReceiver','Zagorky'),1):
+            for i,tipo in enumerate(('Knife','UMP45_Base','Weapon_Base','BandageDressing','Compass','GPSReceiver','Zagorky','Canteen'),1):
                 self.assertRegex(codigo,tipo+r'[^\n]*\n\s+return '+str(i)+';')
             self.assertNotIn('OnClientReadyEvent',codigo)
             self.assertFalse(a.mision_pendiente())
@@ -535,7 +535,7 @@ class Pruebas(unittest.TestCase):
             for p in pf.patrullas(obj,nivel,mapa=nombre)['Patrols']:
                 self.assertEqual(p['EnableFlankingOutsideCombat'],-1 if p['Behaviour']=='HALT' and p['NumberOfAIMax']==1 else 1)
         ruidos={r['conducta']['NoiseInvestigationDistanceLimit'] for r in pf.filas(pf.PERIMETRO) if r['faccion'] in ('West','East','Raiders','Mercenaries')}
-        self.assertEqual(ruidos,{800})
+        self.assertEqual(ruidos,{180,270,310,360})
 
     def test_script_patrullas(self):
         import re
@@ -875,7 +875,7 @@ class Pruebas(unittest.TestCase):
         a.apply('Equilibrado',True,True)
         codigo=path.read_text('utf8')
         self.assertEqual(codigo.count('void MongePatrullas()'),1)
-        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','GetItemSize','RandomIntInclusive(25, 32)','m_MongeRevisados.Find(bot)','bebida.RemoveAllAgents','lote >= 4'):
+        for t in ('GetMagazine(0)','GetRandomMagazineTypeName','chamberableFrom','Ammo_45ACP','Math.RandomIntInclusive(8, 18)','m_MongeRevisados.Find(bot)','bebida.RemoveAllAgents','lote >= 4'):
             self.assertIn(t,codigo)
         clases=set(re.findall(r'"([A-Za-z0-9_]+)"',(pf.BASE/'botin.c').read_text('utf8')))-{'Back','Monge113_'}
         self.assertGreater(len(clases),30)
@@ -895,6 +895,44 @@ class Pruebas(unittest.TestCase):
         with self.assertRaises(ValueError): a.apply('Equilibrado',True,True,botin=1)
         a.apply(**pf.importar(pf.BASE/'Configuraciones/Sin-patrullas.json'),atajos=False)
         self.assertEqual(path.read_bytes(),base)
+
+    def test_perimetros_discretos(self):
+        import perfiles as pf, mapa
+        for nivel,total in [(pf.CONTROL,28),(pf.PERIMETRO,40),(pf.SWAROG,47)]:
+            terreno='Livonia' if nivel==pf.SWAROG else None
+            self.assertEqual(pf.totales(pf.filas(nivel))[2],total)
+            obj,_,_=mapa.fuentes(mapa=terreno)
+            patrullas=pf.patrullas(obj,nivel,mapa=terreno)['Patrols']
+            for p in patrullas:
+                self.assertLessEqual(p['NoiseInvestigationDistanceLimit'],360)
+                if p['Behaviour']=='HALT': continue
+                self.assertEqual(p['Behaviour'],'ROAMING_LOCAL')
+                if p['Faction'] in ('West','East','Mercenaries'):
+                    self.assertEqual((p['Speed'],p['DefaultStance'],p['UnderThreatSpeed']),('WALK','CROUCHED','JOG'))
+                    self.assertGreaterEqual(p['MaxFlankingDistance'],260)
+                    self.assertLessEqual(p['FormationLooseness'],.25)
+
+    def test_limites_suministros(self):
+        import perfiles as pf
+        c=(pf.BASE/'botin.c').read_text('utf8')
+        for viejo in ('foreach (eAIBase bot: eAIBase.eAI_GetAll()', 'foreach (eAIGroup grupo: eAIGroup.GetAll()', 'GetItemSize(', 'MongeOcupado', 'CreateAttachment(', 'i < 64'):
+            self.assertNotIn(viejo,c)
+        for actual in ('if (!agentes)','if (!grupos)','m_MongeViajeros.Count() >= 1','m_MongePulso % 120','GetGroupByID','lote.Remove(indice)','municion < 25','else if (municion < 75','MongeObservar','bot.m_eAI_IsInCover','IsUnderRoof(bot)','Expansion_IsEnterable()', 'ExcludedRoamingBuildings','eAI_GetRoamingPosition(origen)'):
+            self.assertIn(actual,c)
+        barra=(pf.BASE/'atajos.c').read_text('utf8')
+        self.assertIn('barra.Resize(8)',barra)
+        self.assertIn('i < 8 && i < huecos',barra)
+
+    def test_informe_115(self):
+        import informes
+        a=self.a
+        d=informes.preparar(a)
+        datos="Function: 'MongeRelevo'\n"*2+"Function: 'MongeAtraer'\n[MongeBotin] Extras 3 ACP 13\n[MongeIman] Objetivo de edificio\n[MongeBotin] Extras 1 ACP 0\n[MongeTactica] Vivas 5 cubiertas 2 techo 1\n"
+        (a.profile/'script_1.log').write_text(datos,encoding='utf8')
+        (a.profile/'sesion.RPT').write_text(datos+'ENGINE (F): Crashed\n',encoding='utf8')
+        t=informes.resumen(a,d,-1073740940)
+        for valor in ('Excepciones MongeCo-op en script · 3','MongeRelevo · 2','Extras · 4','Destinos de edificio · 1','Con .45 ACP · 1 (13 cartuchos)','En cobertura · 2 · Bajo techo · 1','fallo fatal','0xC0000374'):
+            self.assertIn(valor,t)
 
     def test_informe_botin(self):
         import informes
