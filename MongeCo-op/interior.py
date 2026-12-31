@@ -61,25 +61,25 @@ def filas(fila, catalogo):
 
     return [
         # NWAF. Una patrulla móvil, un puesto y un tirador ocasional del mismo bando.
-        grupo('West', 'Militar', 1, 3, 4, 100, [[4801,10664], [3952,11095]], (35,55), 420, 170, 20),
-        grupo('West', 'Guardia', 1, 1, 2, 60, [[5047,9864]], (32,50), 350, 100, 25, True),
-        grupo('Sniper Patrol', 'Francotirador', 1, 1, 1, 35, [[4832,10236]], (40,60), 600, 100, 25),
+        grupo('West', 'Militar', 1, 3, 4, 100, [[4801,10664], [3952,11095]], (50,70), 420, 170, 20),
+        grupo('West', 'Guardia', 1, 1, 2, 60, [[5047,9864]], (50,70), 350, 100, 25, True),
+        grupo('Sniper Patrol', 'Francotirador', 1, 1, 1, 35, [[4832,10236]], (50,75), 600, 100, 25),
         # Tisy y cuatro puestos menores en Kamensk, Vybor, Zelenogorsk y Stary Sobor.
-        grupo('West', 'Militar', 1, 3, 4, 100, lugares('Tisy'), (35,55), 420, 170, 20),
-        grupo('West', 'Guardia', 1, 1, 2, 60, [[1465,13645]], (32,50), 350, 100, 25, True),
+        grupo('West', 'Militar', 1, 3, 4, 100, lugares('Tisy'), (50,70), 420, 170, 20),
+        grupo('West', 'Guardia', 1, 1, 2, 60, [[1465,13645]], (50,70), 350, 100, 25, True),
         grupo('West', 'Guardia', 4, 1, 2, 60, [[7817,14780], [4531,8306], [2424,5143], [6338,7800]],
-              (32,50), 260, 90, 25, True),
-        # Las parejas comparten facción. Los bandidos solitarios sí pueden enfrentarse a ellas.
+              (50,70), 260, 90, 25, True),
+        # Las facciones IA no se enfrentan a Raiders; Raiders conserva hostilidad a humanos.
         grupo('Mercenaries', 'Superviviente', 2, 1, 2, 85,
               [[3323,10626], [5848,10116], [5745,9286], [3275,9367], [5690,11852]],
-              (26,44), 230, 100, 15),
+              (40,60), 230, 100, 15),
         grupo('Mercenaries', 'Superviviente', 6, 1, 2, 85,
               lugares('Novaya', 'Devils Castle', 'Krona', 'Gorka', 'Sosnovka', 'Kozlovka',
                       'Severograd', 'Mogilevka', 'Staroye', 'Lopatino',
                       'Cruce de Kabanino', 'Zub') +
               [[6900,9868], [5248,6510], [8425,11491], [9893,6003], [9788,12660], [8775,9101]],
-              (26,44), 230, 100, 15),
+              (40,60), 230, 100, 15),
         grupo('Raiders', 'Bandido solitario', 3, 1, 1, 45,
               lugares('Novy Sobor', 'Krasnoye', 'Polana') +
-              [[4018,7302], [2903,11594], [3695,5993], [7518,13480]], (30,48), 240, 110, 20),
+              [[4018,7302], [2903,11594], [3695,5993], [7518,13480]], (40,60), 240, 110, 20),
     ]

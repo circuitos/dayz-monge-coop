@@ -17,6 +17,10 @@ ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'MongeCo-op'))
 import simulador as sim
 import equipo
+import conducta
+import jugadores
+import perfiles
+import servermod
 
 
 def widgets(root):
@@ -52,6 +56,54 @@ class Modos(unittest.TestCase):
                     if nombre.endswith('.json'): json.loads(contenido)
                     if nombre.endswith('.xml'): ET.fromstring(contenido)
         self.assertFalse(sim.CARPETA.exists())
+
+    def test_punteria_y_claux_survival_hunter(self):
+        rangos={
+            'Civil':(30,40), 'Superviviente':(40,60),
+            'Bandido solitario':(40,60), 'Banda organizada':(40,60),
+            'Mercenario':(50,70), 'Militar':(50,70), 'Guardia':(50,70),
+            'Escolta':(50,70), 'Francotirador':(50,75),
+        }
+        for rol, esperado in rangos.items():
+            self.assertEqual(conducta.ROLES[rol][:2],esperado)
+        for fac, rol in perfiles.ROL_BASE.items():
+            fila=perfiles.fila(fac)
+            self.assertEqual((fila['precisionMin'],fila['precisionMax']),rangos[rol])
+        self.assertIn(jugadores.SURVIVAL_HUNTER,jugadores.OPCIONES)
+        codigo='\n'.join(jugadores.lineas({'gear':jugadores.SURVIVAL_HUNTER,'custom':{}}))
+        for clase in ('Mosin9130','PUScopeOptic','Izh43Shotgun','Magnum',
+                      'Ammo_762x54','Ammo_12gaPellets','Ammo_12gaSlug','Ammo_357',
+                      'PressVest_Blue','HuntingJacket_Summer','WorkingBoots_Brown',
+                      'Canteen','GPSReceiver','Hook','TunaCan','BakedBeansCan','PowderedMilk'):
+            self.assertIn('"'+clase+'"',codigo)
+        self.assertNotIn('"MP5K"',codigo)
+
+    def test_mod_servidor_pbo_integridad(self):
+        import hashlib, struct
+        data=servermod.empaquetar(ROOT/'MongeCo-op')
+        self.assertEqual(data[-20:],hashlib.sha1(data[:-21]).digest())
+        self.assertEqual(data[-21:-20],b'\0')
+        offset=21
+        metadata_end=data.index(b'\0\0',offset)
+        metadata=data[offset:metadata_end].decode('ascii')
+        self.assertIn('prefix\0'+servermod.MOD_PREFIX,metadata)
+        offset=metadata_end+2
+        entries=[]
+        while True:
+            end=data.index(b'\0',offset)
+            name=data[offset:end].decode('ascii')
+            offset=end+1
+            vals=struct.unpack_from('<IIIII',data,offset)
+            offset+=20
+            if not name:
+                break
+            entries.append((name,vals[-1]))
+        self.assertEqual([x[0] for x in entries],['config.cpp','scripts\\4_World\\MongeCoop_ExpansionNeutrality.c'])
+        for name,size in entries:
+            content=data[offset:offset+size]
+            self.assertEqual(len(content),size)
+            self.assertEqual(content,(ROOT/'MongeCo-op'/'ServidorMod'/name).read_bytes())
+            offset+=size
 
     def test_guia_rondadora(self):
         import perfiles

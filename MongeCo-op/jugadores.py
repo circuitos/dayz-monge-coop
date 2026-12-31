@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import equipo
 
-VERSION='1.20'
+VERSION='1.21'
 PLAZAS=['Anfitrión','Invitado 1','Invitado 2','Invitado 3','Invitado 4']
 COMUN='Usar equipo común'
 DMR='Alex Lobo Solitario · DMR'
@@ -23,12 +23,16 @@ COMIDA='Honey ZagorkyChocolate ZagorkyPeanuts SodaCan_Kvass'
 UTILES='WeaponCleaningKit LeatherSewingKit DuctTape HuntingKnife BandageDressing TetracyclineAntibiotics Epinephrine Epinephrine PetrolLighter ChernarusMap Compass'
 CLAUX='Black Ops Claux'
 CLAUX_AK='Black Ops Claux · AK'
+SURVIVAL_HUNTER='Claux Survival Hunter'
 BLACK_OPS=(CLAUX,CLAUX_AK)
 NEGRO=dict(Body='TacticalShirt_Black',Legs='CargoPants_Black',Feet='CombatBoots_Black',
            Back='AssaultBag_Black',Headgear='BallisticHelmet_Black',Gloves='TacticalGloves_Black',
            Mask='BalaclavaMask_Black',Vest='PlateCarrierVest_Black')
 NEGRO_LIGERO=dict(NEGRO,Feet='HikingBootsLow_Black',Gloves='',Mask='Bandana_Blackpattern')
-OPCIONES=[COMUN,*equipo.SETS,*BLACK_OPS,VSD,DMR,CQC,equipo.CUSTOM]
+ROPA_CAZADOR=dict(Body='HuntingJacket_Summer',Legs='HunterPants_Summer',Feet='WorkingBoots_Brown',
+                  Back='HuntingBag',Headgear='BoonieHat_Olive',Gloves='LeatherGloves_Brown',
+                  Vest='PressVest_Blue',Hips='MilitaryBelt')
+OPCIONES=[COMUN,*equipo.SETS,*BLACK_OPS,SURVIVAL_HUNTER,VSD,DMR,CQC,equipo.CUSTOM]
 
 
 def validar(plazas,ids=None):
@@ -56,6 +60,12 @@ def validar(plazas,ids=None):
 
 def descripcion(d):
     g=d['gear']
+    if g==SURVIVAL_HUNTER:
+        return (f'{g} · Mosin 91/30 con mira PU y cinco cartuchos internos, más 20 sueltos. BK-43 con dos cartuchos '
+                'cargados, diez perdigones y diez balas de reserva. Revólver .357 con seis cargados y doce sueltos. '
+                'Chaleco Press azul, ropa de caza de verano, botas marrones y mochila Hunter verde. Cinturón verde '
+                'con funda, vaina y cantimplora. GPS con pila, brújula, vendas, tetraciclina, purificación, vitaminas, '
+                'cuchillo, hacha, mechero, anzuelo, cuerda, dos conservas y leche en polvo.')
     if g==CLAUX_AK:
         return (f'{g} · KA-74 con miras abiertas y tres cargadores de 45 (uno montado y dos de reserva). '
                 'Mosin 91/30 cargado con mira PU y dos cajas de 20 cartuchos de 7,62 × 54 mm. '
@@ -111,7 +121,7 @@ def editor(parent,barra,editar,mission=None,ids=None):
             ver()
             top.after_idle(top.grab_set)
         def abrir():
-            if nombre.get() in LOBOS or nombre.get() in BLACK_OPS:
+            if nombre.get() in LOBOS or nombre.get() in BLACK_OPS or nombre.get()==SURVIVAL_HUNTER:
                 ver()
                 messagebox.showinfo('Conjunto especial','El conjunto usa accesorios anidados y cantidades exactas. Elige Personalizado para crear otro equipo desde cero.',parent=top)
                 return
@@ -192,6 +202,8 @@ def lineas(d):
     out=['player.RemoveAllItems();','EntityAI pieza;']
     if g in BLACK_OPS:
         campos=NEGRO_LIGERO if g==CLAUX_AK else NEGRO
+    elif g==SURVIVAL_HUNTER:
+        campos=ROPA_CAZADOR
     elif g in LOBOS:
         campos=ROPA
     else:
@@ -253,6 +265,45 @@ def lineas(d):
         for x in ('Compass BandageDressing BandageDressing '
                   'TetracyclineAntibiotics PurificationTablets VitaminBottle PetrolLighter TunaCan TunaCan Zagorky').split():
             out.append(f'MongeCrear(player, "{x}");')
+    elif g==SURVIVAL_HUNTER:
+        out.extend(['EntityAI cinturon = player.FindAttachmentBySlotName("Hips");',
+            'EntityAI funda = MongeCrear(cinturon, "PlateCarrierHolster_Green", true);',
+            'EntityAI vaina = MongeCrear(cinturon, "NylonKnifeSheath", true);',
+            'if (!MongeCrear(vaina, "HuntingKnife", true)) MongeCrear(player, "HuntingKnife");',
+            'if (!MongeCrear(cinturon, "Canteen", true)) MongeCrear(player, "Canteen");',
+            'pieza = MongeCrear(player, "Mosin9130", true);',
+            'MongeCrear(pieza, "PUScopeOptic", true);',
+            'Weapon_Base mosin = Weapon_Base.Cast(pieza);',
+            'if (!mosin || !mosin.FillInnerMagazine("Ammo_762x54", 0))',
+            '    Print("[MongeEquipo] No se pudo cargar el Mosin");',
+            'pieza = MongeCrear(player, "Izh43Shotgun", true);',
+            'Weapon_Base escopeta = Weapon_Base.Cast(pieza);',
+            'if (!escopeta || !escopeta.FillChamber("Ammo_12gaPellets"))',
+            '    Print("[MongeEquipo] No se pudo cargar la BK-43");',
+            'pieza = MongeCrear(funda, "Magnum", true);',
+            'if (!pieza) pieza = MongeCrear(player, "Magnum");',
+            'Weapon_Base revolver = Weapon_Base.Cast(pieza);',
+            'if (!revolver || !revolver.FillChamber("Ammo_357"))',
+            '    Print("[MongeEquipo] No se pudo cargar el revólver");',
+            'MongeCrear(player, "Ammo_762x54", false, 20);',
+            'MongeCrear(player, "Ammo_12gaPellets", false, 10);',
+            'MongeCrear(player, "Ammo_12gaSlug", false, 10);',
+            'MongeCrear(player, "Ammo_357", false, 12);',
+            'pieza = MongeCrear(player, "GPSReceiver");',
+            'MongeCrear(pieza, "Battery9V", true);',
+            'MongeCrear(player, "Compass");',
+            'MongeCrear(player, "BandageDressing");',
+            'MongeCrear(player, "BandageDressing");',
+            'MongeCrear(player, "TetracyclineAntibiotics");',
+            'MongeCrear(player, "PurificationTablets");',
+            'MongeCrear(player, "VitaminBottle");',
+            'MongeCrear(player, "Hatchet");',
+            'MongeCrear(player, "PetrolLighter");',
+            'MongeCrear(player, "Hook");',
+            'MongeCrear(player, "Rope");',
+            'MongeCrear(player, "TunaCan");',
+            'MongeCrear(player, "BakedBeansCan");',
+            'MongeCrear(player, "PowderedMilk");'])
     elif g in LOBOS:
         arma,optica,mag,ammo=LOBOS[g]
         out.extend(['EntityAI chaleco = player.FindAttachmentBySlotName("Vest");',

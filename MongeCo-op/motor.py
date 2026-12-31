@@ -4,6 +4,7 @@ import equipo
 import inicio as nacimientos
 import mapas
 import interior
+import servermod
 from jugadores import VERSION
 import os, json, shutil, subprocess, re, secrets, copy
 from pathlib import Path
@@ -476,6 +477,8 @@ class Missions {
         cfg=self.cfg.resolve(strict=True)
         with cfg.open('rb') as f:
             check(f.read(1),'serverDZ.cfg está vacío. Revisa la copia antes de arrancar.')
+        extra=servermod.instalar(BASE,self.d/'ServidorMod')
         args=[str(self.s/EXE), '-config='+str(cfg), '-profiles='+self.d.name+'/Perfil',
-              '-port=2302', '-doLogs', '-adminLog', '-mod='+';'.join(map(str,self.mods))]
+              '-port=2302', '-doLogs', '-adminLog', '-mod='+';'.join(map(str,self.mods)),
+              '-serverMod='+str(extra)]
         return subprocess.Popen(args,cwd=self.s)

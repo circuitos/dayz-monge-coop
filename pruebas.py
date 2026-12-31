@@ -12,7 +12,8 @@ from motor import equipo as e
 CE=Path(sys.argv.pop(1)).resolve()
 class Pruebas(unittest.TestCase):
     def setUp(self):
-        tmp=tempfile.TemporaryDirectory(dir=ROOT)
+        # Mantiene cortas las rutas temporales en Windows al copiar la misión CE.
+        tmp=tempfile.TemporaryDirectory(dir=tempfile.gettempdir())
         self.addCleanup(tmp.cleanup)
         root=Path(tmp.name)/'Program Files (x86)'/'Steam'/'steamapps'/'common'/'DayZServer'
         root.mkdir(parents=True)
@@ -762,7 +763,7 @@ class Pruebas(unittest.TestCase):
         self.assertGreater(min(math.dist(a,b) for a,b in itertools.combinations(puntos,2)),400)
         for r in filas:
             normal=conducta.modelo(r['conducta']['rol'])
-            for k in ('precisionMin','precisionMax'): self.assertGreater(r[k],normal[k])
+            for k in ('precisionMin','precisionMax'): self.assertEqual(r[k],normal[k])
             self.assertLessEqual(r['conducta']['NoiseInvestigationDistanceLimit'],170)
             self.assertEqual(r['conducta']['DamageMultiplier'],1)
             if r['faccion'] in ('Mercenaries','Raiders'):

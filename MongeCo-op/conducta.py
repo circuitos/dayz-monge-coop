@@ -6,15 +6,15 @@ VIVO='Chernarus Vivo'
 # Puntería mínima y máxima, amenaza, ruido, flanqueo, formación, escala,
 # dispersión, movimiento, respuesta, postura y saqueo.
 ROLES={
-    'Civil':(5,15,200,150,40,'File',2.4,1.0,'WALK','SPRINT','STANDING','BANDAGES | FOOD | CLOTHING | UPGRADE'),
-    'Superviviente':(10,25,350,250,85,'RANDOM',2.0,.8,'RANDOM_NONSTATIC','SPRINT','STANDING','ALL'),
-    'Bandido solitario':(12,30,400,300,120,'File',1.8,.7,'RANDOM_NONSTATIC','SPRINT','STANDING','ALL'),
-    'Banda organizada':(12,30,400,300,150,'RANDOM',2.2,.7,'JOG','SPRINT','STANDING','ALL'),
-    'Mercenario':(20,38,500,350,180,'Column',1.9,.4,'JOG','SPRINT','STANDING','WEAPONS | BANDAGES | UPGRADE'),
-    'Militar':(22,40,550,400,200,'Vee',2.5,.4,'JOG','SPRINT','STANDING','DEFAULT'),
-    'Guardia':(18,35,400,300,70,'File',1.6,.3,'WALK','JOG','STANDING','NONE'),
-    'Escolta':(18,35,430,310,100,'Column',1.4,.2,'WALK','SPRINT','STANDING','DEFAULT'),
-    'Francotirador':(25,45,700,300,80,'File',1.5,0,'STATIC','SPRINT','PRONE','NONE')
+    'Civil':(30,40,200,150,40,'File',2.4,1.0,'WALK','SPRINT','STANDING','BANDAGES | FOOD | CLOTHING | UPGRADE'),
+    'Superviviente':(40,60,350,250,85,'RANDOM',2.0,.8,'RANDOM_NONSTATIC','SPRINT','STANDING','ALL'),
+    'Bandido solitario':(40,60,400,300,120,'File',1.8,.7,'RANDOM_NONSTATIC','SPRINT','STANDING','ALL'),
+    'Banda organizada':(40,60,400,300,150,'RANDOM',2.2,.7,'JOG','SPRINT','STANDING','ALL'),
+    'Mercenario':(50,70,500,350,180,'Column',1.9,.4,'JOG','SPRINT','STANDING','WEAPONS | BANDAGES | UPGRADE'),
+    'Militar':(50,70,550,400,200,'Vee',2.5,.4,'JOG','SPRINT','STANDING','DEFAULT'),
+    'Guardia':(50,70,400,300,70,'File',1.6,.3,'WALK','JOG','STANDING','NONE'),
+    'Escolta':(50,70,430,310,100,'Column',1.4,.2,'WALK','SPRINT','STANDING','DEFAULT'),
+    'Francotirador':(50,75,700,300,80,'File',1.5,0,'STATIC','SPRINT','PRONE','NONE')
 }
 SAQUEO=['ALL','DEFAULT','NONE','BANDAGES | FOOD | CLOTHING | UPGRADE','WEAPONS | BANDAGES | UPGRADE','WEAPONS | BANDAGES','FOOD | BANDAGES']
 DIFICULTAD={'Prudente':.75,'Normal':1,'Veterano':1.2}

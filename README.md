@@ -2,9 +2,9 @@
 
 Panel en español para preparar y administrar una partida privada de DayZ con Expansion AI en Chernarus o Livonia. Permite simular ajustes en **Desarrollo** y aplicarlos desde el PC anfitrión en **Producción**.
 
-**[Descargar MongeCo-op 1.20 ES](entregas/MongeCo-op-1.20-ES.zip)** · [Cambios y pruebas](MongeCo-op/AUDITORIA.md) · [Versiones anteriores](entregas/)
+**[Descargar MongeCo-op 1.21 ES](entregas/MongeCo-op-1.21-ES.zip)** · [Cambios y pruebas](MongeCo-op/AUDITORIA.md) · [Versiones anteriores](entregas/)
 
-ZIP verificado desde una extracción limpia. Sus 50 archivos coinciden con Git y pasaron la comprobación de CRC. SHA-256 `0c0b7625df4c1b845aa69bfdfc52c959a324aa8d0cb56dbf6a8075831f0224e0`.
+ZIP verificado desde una extracción limpia. Sus 53 archivos coinciden con Git y pasaron la comprobación de CRC. SHA-256 `5020b4d9f2a316a1b606edef45118ad2040df2f34bc15a5b2634ae37dd52a37b`.
 
 ## Empezar
 
@@ -45,3 +45,4 @@ python -m zipfile -l $zip
 
 3. Verifica una única raíz `MongeCo-op/`, el contenido contra Git y los CRC. Extrae en una carpeta vacía, prueba esa copia y registra las comprobaciones y lo pendiente.
 4. Actualiza la descarga y su SHA-256 en esta página. Guarda el ZIP y el README en Git y comprueba el commit publicado.
+
